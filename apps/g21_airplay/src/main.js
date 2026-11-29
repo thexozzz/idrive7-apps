@@ -420,7 +420,7 @@ function AirPlayApp() {
     });
     this._menu = menuDraw.createMenuSurface({
         note: noteStart,
-        version: (this._packageJson && this._packageJson.version) || '0.2.24',
+        version: (this._packageJson && this._packageJson.version) || '0.2.25',
         choose: function (name) {
             self._onMenuChoice(name);
         },
@@ -567,7 +567,7 @@ function AirPlayApp() {
         }
     });
     noteStart('constructed');
-    noteStart('version ' + ((this._packageJson && this._packageJson.version) || '0.2.24'));
+    noteStart('version ' + ((this._packageJson && this._packageJson.version) || '0.2.25'));
 }
 
 AirPlayApp.prototype._startedForeground = function () {
@@ -581,7 +581,7 @@ AirPlayApp.prototype._appInitialized = function () {
     noteStart('app-init');
     logger.info(
         'g21_airplay ' + this.getAppId() +
-        ' v' + ((this._packageJson && this._packageJson.version) || '0.2.24') +
+        ' v' + ((this._packageJson && this._packageJson.version) || '0.2.25') +
         ' starting'
     );
     this._writeAirplayAuth();

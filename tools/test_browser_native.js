@@ -235,37 +235,95 @@ function ext(port, word, origin, onAsk) {
             assert.strictEqual(line, 'the unit: 75% of ' + cores + ' cores busy, most: hmi_main__x_ ' + share(600) + '%, engine ' + share(400) + '%, node:g21-audiod.js ' + share(200) + '%, node ' + share(160) + '%', line);
         }
         console.log('ok native: the GPU switch is kept; the performance line names the mode and who has the processor');
-        // full screen and its stretch: the engine's window takes the film's shape, the screen's size stays
+        // full screen and its stretch: the window keeps the screen's shape, the film is laid over the whole of it
         {
             const sizes = [];
             let shape = 16 / 9;
-            const e = { session: 's', cdp: { send: async (m) => (m === 'Runtime.evaluate' ? { result: { value: shape } } : {}) } };
+            const fills = [], said = [];
+            const e = { session: 's', cdp: { send: async (m, p) => { if (m !== 'Runtime.evaluate') return {}; if (p.expression.indexOf(d.FS_FILL) === 0) { fills.push(p.expression.slice(d.FS_FILL.length)); return { result: { value: 1 } }; } return { result: { value: shape } }; } } };
             const f = Object.create(d.Daemon.prototype);
             Object.assign(f, { want: { w: 1796, h: 548, fw: 1920, fh: 720 }, policy: () => ({ fullscreen: 'screen', mobile: 'off' }), direct: true, zoom: 1, picture: () => 1,
-                frameSize: (w, h) => sizes.push(w + 'x' + h), changed: () => {}, log: () => {}, set: () => {}, push: () => {}, engine: e, s: {} });
+                frameSize: (w, h) => sizes.push(w + 'x' + h), changed: () => {}, log: (t) => said.push(t), set: () => {}, push: () => {}, engine: e, s: {} });
             await f.applyFs(e, true);
             assert.deepStrictEqual([sizes.pop(), f.fs.scale, f.fs.sy, f.fs.ar], ['1280x480', 1.5, 1.5, 0], 'full screen as it was: the screen\'s own shape');
+            assert.deepStrictEqual(fills.splice(0), ['(0)'], 'no stretch: no film is marked');
             f.stretch = true;
             await f.applyFs(e, true);
-            assert.deepStrictEqual([sizes.pop(), f.fs.w, f.fs.h, f.fs.sy, f.fs.ar], ['852x480', 1920, 720, 1.5, 1.78], 'stretched: a 16:9 window over the whole screen');
-            assert.ok(Math.abs(f.fs.scale - 1920 / 852) < 1e-9, 'and its own scale across');
+            // (car, 2026-11-29: a window of the film's shape, 852x480, left the sides of the screen undrawn)
+            assert.deepStrictEqual([sizes.length, f.fs.w, f.fs.h, f.fs.scale, f.fs.sy, f.fs.ar], [0, 1920, 720, 1.5, 1.5, 1.78], 'stretched: the window keeps the screen\'s shape and its size');
+            assert.deepStrictEqual(fills.splice(0), ['(1)'], 'the film is laid over the whole window');
+            assert.ok(/the film over the whole screen \(its shape is 1\.78\)$/.test(said[said.length - 1]), said[said.length - 1]);
             await f.applyFs(e, true);
-            assert.strictEqual(sizes.length, 0, 'nothing is done again while the film\'s shape is the same');
-            shape = 2.4;
-            await f.applyFs(e, true);
-            assert.strictEqual(sizes.pop(), '1152x480', 'a wide film: its own shape');
+            assert.deepStrictEqual([sizes.length, fills.length], [0, 0], 'nothing is done again while the film\'s shape is the same');
             shape = 3;
             await f.applyFs(e, true);
-            assert.deepStrictEqual([sizes.pop(), f.fs.ar], ['1280x480', 0], 'a film as wide as the screen: nothing to stretch');
+            assert.deepStrictEqual([sizes.length, f.fs.ar, fills.splice(0)], [0, 0, ['(0)']], 'a film as wide as the screen: nothing to stretch, the mark is taken away');
             shape = 0;
             await f.applyFs(e, true);
-            assert.strictEqual(sizes.pop(), '852x480', 'the page does not say: 16:9');
+            assert.deepStrictEqual([f.fs.ar, fills.splice(0)], [1.78, ['(1)']], 'the page does not say: 16:9');
             f.stretch = false;
             await f.applyFs(e, true);
-            assert.strictEqual(sizes.pop(), '1280x480', 'the stretch off: the screen\'s shape again');
+            assert.deepStrictEqual([sizes.length, f.fs.ar, fills.splice(0)], [0, 0, ['(0)']], 'the stretch off: the page\'s own layout again, the same window');
+            f.stretch = true;
+            await f.applyFs(e, true);
+            fills.splice(0);
             await f.applyFs(e, false);
-            assert.strictEqual(f.fs, null, 'out of full screen');
-            console.log('ok native: the stretch of a full screen takes the film\'s shape');
+            assert.deepStrictEqual([f.fs, fills.splice(0)], [null, ['(0)']], 'out of full screen: the film is the page\'s again');
+            f.stretch = true;
+            await f.applyFs(e, true);
+            assert.deepStrictEqual([sizes.pop(), sizes.pop(), f.fs.ar, fills.splice(0)], ['1280x480', '1796x548', 1.78, ['(1)']], 'into full screen with the stretch on: stretched at once');
+            // the page's part, run on a made-up page: the largest film of the full-screen element gets the mark and one rule
+            {
+                const mk = (vw, vh) => ({ videoWidth: vw, videoHeight: vh, a: {}, setAttribute(k, v) { this.a[k] = v; }, removeAttribute(k) { delete this.a[k]; } });
+                const small = mk(320, 180), big = mk(1280, 720), rules = [];
+                const doc = { adoptedStyleSheets: [], fullscreenElement: { tagName: 'DIV', querySelectorAll: () => [small, big] }, querySelectorAll: () => [small, big].filter((v) => v.a['data-g21-fill']) };
+                const run = new Function('document', 'CSSStyleSheet', 'return ' + d.FS_FILL)(doc, function () { this.replaceSync = (t) => rules.push(t); });
+                assert.deepStrictEqual([run(1), big.a['data-g21-fill'], small.a['data-g21-fill'], doc.adoptedStyleSheets.length], [1, '1', undefined, 1]);
+                assert.ok(/object-fit:fill!important/.test(rules[0]) && /width:100vw!important;height:100vh!important/.test(rules[0]));
+                assert.deepStrictEqual([run(1), doc.adoptedStyleSheets.length], [1, 1], 'the rule is added once');
+                assert.deepStrictEqual([run(0), big.a['data-g21-fill']], [0, undefined], 'off: the mark is gone');
+                doc.fullscreenElement = { tagName: 'VIDEO' };
+                assert.strictEqual(run(1), 2, 'the film itself in full screen: said, not marked');
+                doc.fullscreenElement = { tagName: 'IFRAME', querySelectorAll: () => [] };
+                assert.strictEqual(run(1), 0, 'a player in a frame of another site: no film of this page');
+            }
+            // without DevTools (the car): the same question goes to the extension's page part, as op "fill"
+            {
+                const nat = require(path.join(root, 'native', 'g21-browser', 'g21-native.js'));
+                const asked = [];
+                const n = Object.create(nat.NativeCdp.prototype);
+                Object.assign(n, { exprs: { fill: d.FS_FILL }, link: { ask: async (op, p) => { asked.push([op, p.tab, p.on]); return 1; } } });
+                assert.deepStrictEqual([(await n.evaluate(7, d.FS_FILL + '(1)')).result.value, (await n.evaluate(7, d.FS_FILL + '(0)')).result.value, asked], [1, 1, [['fill', 7, true], ['fill', 7, false]]]);
+                // the page part itself, on a made-up page
+                const src = fs.readFileSync(path.join(root, 'native', 'g21-browser', 'ext', 'page.js'), 'utf8');
+                const mkv = (vw, vh, st) => { const s = Object.assign({}, st); return { videoWidth: vw, videoHeight: vh, s: s, cover: true, style: {
+                    setProperty: (k, v, pr) => { s[k] = [v, pr || '']; }, removeProperty: (k) => { delete s[k]; }, getPropertyValue: (k) => (s[k] ? s[k][0] : ''), getPropertyPriority: (k) => (s[k] ? s[k][1] : '') },
+                    getBoundingClientRect() { return this.cover ? { left: 0, top: 0, width: 1280, height: 480 } : { left: 213, top: 0, width: 853, height: 480 }; } }; };
+                const small = mkv(320, 180), film = mkv(1920, 1080, { width: ['853px', ''], left: ['213px', ''] });
+                const hear = {}, watches = [];
+                const doc = { fullscreenElement: { tagName: 'DIV', querySelectorAll: () => [small, film] }, addEventListener: (k, f) => { hear[k] = f; }, activeElement: null, body: {}, hasFocus: () => false };
+                const win = { innerWidth: 1280, innerHeight: 480 }; win.top = win;
+                let onMsg = null;
+                const chromeFake = { runtime: { onMessage: { addListener: (f) => { onMsg = f; } }, sendMessage: () => {} } };
+                const MO = function (f) { this.f = f; this.on = false; watches.push(this); }; MO.prototype.observe = function () { this.on = true; }; MO.prototype.disconnect = function () { this.on = false; };
+                new Function('window', 'document', 'chrome', 'MutationObserver', 'location', 'history', src)(win, doc, chromeFake, MO, { href: 'https://example.org/' }, { length: 1 });
+                const askPage = (m) => { let r = null; onMsg(m, {}, (v) => { r = v; }); return r; };
+                assert.strictEqual(askPage({ op: 'fill', on: true }), 1, 'the film is laid over the window');
+                assert.deepStrictEqual([film.s.width, film.s.left, film.s['object-fit'], film.s.position, small.s.width], [['100vw', 'important'], ['0px', 'important'], ['fill', 'important'], ['fixed', 'important'], undefined]);
+                film.s.width = ['853px', '']; watches[0].f();
+                assert.deepStrictEqual([film.s.width, watches[0].on], [['100vw', 'important'], true], 'the player set its own width again: ours is put back');
+                assert.strictEqual(askPage({ op: 'fill', on: false }), null, 'off: nothing to answer');
+                assert.deepStrictEqual([film.s, watches[0].on], [{ width: ['853px', ''], left: ['213px', ''] }, false], 'off: the film has what it had');
+                askPage({ op: 'fill', on: true }); doc.fullscreenElement = null; hear.fullscreenchange();
+                assert.deepStrictEqual(film.s, { width: ['853px', ''], left: ['213px', ''] }, 'the page left full screen: the film has what it had');
+                doc.fullscreenElement = { tagName: 'DIV', querySelectorAll: () => [film] }; film.cover = false;
+                assert.deepStrictEqual([askPage({ op: 'fill', on: true }), film.s], [3, { width: ['853px', ''], left: ['213px', ''] }], 'the page holds the film in place: said, and put back');
+                doc.fullscreenElement = { tagName: 'VIDEO' };
+                assert.strictEqual(askPage({ op: 'fill', on: true }), 2);
+                doc.fullscreenElement = { tagName: 'IFRAME', querySelectorAll: () => [] };
+                assert.strictEqual(askPage({ op: 'fill', on: true }), null, 'a frame without the film says nothing: the frame that has it answers');
+            }
+            console.log('ok native: the stretch of a full screen lays the film over the whole window');
         }
         // a new page area (the bar hidden): the engine that runs gets the size, it is not started again
         {

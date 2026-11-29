@@ -89,6 +89,8 @@ async function run(c) {
         return page(tab, c);
     // (text goes to whichever frame has the field: each frame is asked, the one with the focus does it)
     case 'text': return page(tab, c, true);
+    // (the stretch of a full screen: the film may be in a frame of another site; the frame that has it answers)
+    case 'fill': return page(tab, c, true);
     default: throw new Error('no such op: ' + c.op);
     }
 }

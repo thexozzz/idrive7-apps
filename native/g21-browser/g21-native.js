@@ -132,7 +132,7 @@ const tabOf = function (session) { const m = /^tab:(\d+)$/.exec(String(session |
 /*
  * opts: link (a Link that listens), input(line) (a line to g21-wlframe), product, log, exprs: the page scripts
  * g21-browserd runs by Runtime.evaluate, by name, so that each can be told from the others here:
- *   { edit: EDIT_PROBE, quiet: QUIET_PAGE, why: PLAYER_WHY }
+ *   { edit: EDIT_PROBE, quiet: QUIET_PAGE, why: PLAYER_WHY, fill: FS_FILL }
  */
 function NativeCdp(opts) {
     this.link = opts.link;
@@ -284,6 +284,8 @@ NativeCdp.prototype.evaluate = async function (tab, expr) {
     if (x.edit && expr.indexOf(x.edit) === 0) { const m = /\((-?\d+),(-?\d+)\)$/.exec(expr) || [0, 0, 0]; return val(await ask('edit', { x: Number(m[1]), y: Number(m[2]) }) || ''); }
     if (x.quiet && expr === x.quiet) { await ask('quiet'); return val(null); }
     if (x.why && expr === x.why) return val(await ask('why') || '');
+    // (the stretch of a full screen: the page part of every frame is asked, the one that has the film answers)
+    if (x.fill && expr.indexOf(x.fill) === 0) return val(Number(await ask('fill', { on: /\(1\)$/.test(expr) })) || 0);
     if (/exitFullscreen/.test(expr)) { await ask('exitfs'); return val(0); }
     if (/selectAll|\.select\(\)/.test(expr)) { await ask('selectall'); return val(null); }
     return val(undefined);     // (a script for a page that this engine is not asked to run: THEiPlay Player's words)

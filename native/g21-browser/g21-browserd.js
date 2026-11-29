@@ -2150,12 +2150,22 @@ Daemon.prototype.applyFs = async function (e, on) {
     try {
     /*
      * Stretch (owner, 2026-11-22: "rozciągnąć wideo do granic ekranu"). The centre screen is 8:3 and a film 16:9, so a
-     * film in full screen had black bars left and right. With the stretch on, the engine's window gets the film's
-     * own shape (852 x 480 for 16:9) and the app draws that window over the whole screen as before: the film
-     * fills the screen, wider than it is. Fewer pixels than the unstretched 1280 x 480, so not slower.
+     * film in full screen had black bars left and right. With the stretch on, the film itself is laid over the
+     * whole window by the page's own engine (fsFill), wider than it is; the window keeps the screen's shape.
+     * (Until 0.1.65 the window took the film's shape, 852 x 480, for the app to draw over the whole screen. The
+     * renderer keeps a picture's shape: it drew 1278 x 720 in the middle and nothing beside it, where the head
+     * unit's own menu showed. Owner, car, 2026-11-29: "nie jest rozciągane na cały ekran i widać menu mgu w
+     * miejscu czarnych pasów".)
      */
     const ar = whole && this.stretch ? await this.fsShape(e, w.fw / w.fh) : 0;
-    if (whole && this.fs && (this.fs.ar || 0) !== ar) this.fsStale = true;
+    if (whole && this.fs && !this.fsStale) {
+        if ((this.fs.ar || 0) !== ar) {
+            this.fs.ar = ar;
+            const got = await this.fsFill(e, ar > 0);
+            this.log('full screen: the film ' + (ar ? 'over the whole screen (its shape is ' + ar + ')' + FS_FILL_SAID[got] : 'in its own shape'));
+        }
+        return;
+    }
     if (whole === !!this.fs && !this.fsStale) return;
     this.fsStale = false;
     const send = (params) => e.cdp.send('Emulation.setDeviceMetricsOverride', params, e.session);
@@ -2168,15 +2178,18 @@ Daemon.prototype.applyFs = async function (e, on) {
         // (development machine, 2026-11-19): two thirds there, 1280 x 480. Not yet measured on the car.
         const k = w.fw > 1280 ? (this.direct ? 2 / 3 : 1 / 2) : 1;
         const ch = Math.round(w.fh * k) & ~1;
-        const cw = ar ? Math.max(320, Math.round(ch * ar) & ~3) : Math.round(w.fw * k) & ~3;
+        const cw = Math.round(w.fw * k) & ~3;
         this.frameSize(cw, ch);
         await send({ width: cw, height: ch, deviceScaleFactor: 1, mobile: this.policy().mobile !== 'off', screenWidth: cw, screenHeight: ch });
+        // (after the window has its size: a player lays its film out again when the window changes)
+        const got = await this.fsFill(e, ar > 0);
         this.fs = { w: w.fw, h: w.fh, scale: w.fw / cw, sy: w.fh / ch, ar: ar };
         this.changed('full screen on');
-        this.log('full screen: the whole centre screen ' + w.fw + 'x' + w.fh + ' (picture ' + cw + 'x' + ch + (ar ? ', stretched: the film\'s shape is ' + ar : '') + ')');
+        this.log('full screen: the whole centre screen ' + w.fw + 'x' + w.fh + ' (picture ' + cw + 'x' + ch + (ar ? ', the film over the whole of it: its shape is ' + ar + FS_FILL_SAID[got] : '') + ')');
         this.set({ w: w.fw, h: w.fh });
     } else {
         const css = pageCss(w.w, w.h, this.zoom, this.picture());
+        if (this.fs && this.fs.ar) await this.fsFill(e, false);
         this.fs = null;
         this.frameSize(css.pw, css.ph);
         await send({ width: css.w, height: css.h, deviceScaleFactor: css.scale, mobile: this.policy().mobile !== 'off', screenWidth: css.w, screenHeight: css.h });
@@ -2191,6 +2204,30 @@ Daemon.prototype.applyFs = async function (e, on) {
 // (a player inside a frame of another site). 0: the film is as wide as the screen already, nothing to stretch.
 const FS_SHAPE = '(function(){var f=document.fullscreenElement,v=null,b=0,l,i,a;if(!f)return 0;if(f.tagName==="VIDEO")v=f;l=f.querySelectorAll?f.querySelectorAll("video"):[];'
     + 'for(i=0;i<l.length;i++){a=l[i].videoWidth*l[i].videoHeight;if(a>b){b=a;v=l[i];}}return v&&v.videoWidth>0&&v.videoHeight>0?v.videoWidth/v.videoHeight:0;})()';
+/*
+ * The stretch itself: the largest film of the element that is in full screen is laid over the whole window, its
+ * shape given up (a mark on the film and one style rule of ours; off: the mark is taken away and the page's own
+ * layout is back). Answers 1: done; 0: no film to be found there (a player inside a frame of another site: its
+ * film is not this page's); 2: the film itself is the element in full screen, and the engine's own rules for
+ * such an element keep its shape whatever a page says; 3: laid out so, the film still did not cover the window
+ * (the page holds it), and it was put back. Without DevTools the extension's page part does it (ext/page.js, op
+ * "fill", in every frame, so a player inside a frame of another site is reached too); this text is for DevTools.
+ */
+const FS_FILL_SAID = ['; no film of this page to stretch', '', '; this player keeps the film\'s shape itself', '; the page holds the film where it is'];
+const FS_FILL = '(function(on){var d=document,f=d.fullscreenElement,l=d.querySelectorAll("video[data-g21-fill]"),i,v=null,b=0,a,s;'
+    + 'for(i=0;i<l.length;i++)l[i].removeAttribute("data-g21-fill");if(!on||!f)return 0;if(f.tagName==="VIDEO")return 2;'
+    + 'l=f.querySelectorAll?f.querySelectorAll("video"):[];for(i=0;i<l.length;i++){a=l[i].videoWidth*l[i].videoHeight;if(!v||a>b){b=a;v=l[i];}}if(!v)return 0;'
+    + 'if(!d.__g21Fill){try{s=new CSSStyleSheet();s.replaceSync("video[data-g21-fill]{position:fixed!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;'
+    + 'width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;object-fit:fill!important;transform:none!important}");'
+    + 'd.adoptedStyleSheets=Array.prototype.slice.call(d.adoptedStyleSheets||[]).concat([s]);d.__g21Fill=1;}catch(x){return 0;}}'
+    + 'v.setAttribute("data-g21-fill","1");return 1;})';
+Daemon.prototype.fsFill = async function (e, on) {
+    try {
+        const r = await e.cdp.send('Runtime.evaluate', { expression: FS_FILL + '(' + (on ? 1 : 0) + ')', returnByValue: true }, e.session);
+        const v = Number(r && r.result && r.result.value);
+        return v === 1 || v === 2 || v === 3 ? v : 0;
+    } catch (x) { return 0; }
+};
 Daemon.prototype.fsShape = async function (e, screenShape) {
     let v = 0;
     try { const r = await e.cdp.send('Runtime.evaluate', { expression: FS_SHAPE, returnByValue: true }, e.session); v = Number(r && r.result && r.result.value) || 0; } catch (x) { /* the page is on its way */ }
@@ -2863,7 +2900,7 @@ Daemon.prototype.launch = async function (dirs, url, sandbox) {
     if (this.native) {
         e.native = true;
         e.cdp = new native.NativeCdp({ link: this.link, input: (l) => this.frameTell(l), product: 'Chrome/' + (dirs.major || '') + ' (without DevTools)', url: String(url || ''), log: (t) => this.log('native: ' + t),
-            exprs: { edit: EDIT_PROBE, quiet: QUIET_PAGE, why: PLAYER_WHY } });
+            exprs: { edit: EDIT_PROBE, quiet: QUIET_PAGE, why: PLAYER_WHY, fill: FS_FILL } });
         // (a page went into or out of full screen: looked at now, not at the next poll)
         e.cdp.onFullScreen = () => { if (this.engine === e) this.guard(() => this.refresh(e)); };
         // The extension's line while the engine runs. Down (its background part was put to sleep or started again):
@@ -3456,6 +3493,7 @@ Daemon.prototype.close = async function () {
 };
 
 module.exports = {
+    FS_FILL: FS_FILL,
     exitEvidence: exitEvidence, NO_NETWORK_RE: NO_NETWORK_RE,
     parseRepo: parseRepo, untarGz: untarGz, APPS_RE: APPS_RE, APP_LIMITS: APP_LIMITS,
     pageCss: pageCss, readPolicy: readPolicy, POLICY_DEFAULT: POLICY_DEFAULT, installHelper: installHelper, Daemon: Daemon, toUrl: toUrl, sysInfo: sysInfo, chromeAddr: chromeAddr, recentUrl: recentUrl, startPage: startPage, blockedV4: blockedV4, ipv4: ipv4, loadManifest: loadManifest, installEngine: installEngine, fillFromZip: fillFromZip, havePack: havePack, engineReady: engineReady, engineDir: engineDir, pickEngineUid: pickEngineUid, defaults: defaults, ZOOMS: ZOOMS, SOURCE_RE: SOURCE_RE };

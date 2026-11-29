@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.2.25
+
+- Przeglądarka, pełny ekran, „Rozciągnij": film naprawdę na cały ekran (właściciel, auto, 2026-11-29: „wideo faktycznie rośnie, ale nie jest rozciągane na cały ekran i widać menu mgu w miejscu czarnych pasów").
+- Przyczyna: po „Rozciągnij" okno silnika dostawało kształt filmu (852×480), a aplikacja miała je narysować na całym ekranie. Moduł rysujący (`mgu-render`) zawsze zachowuje proporcje obrazu: rysował 1278×720 na środku i nic po bokach, więc tam było widać menu jednostki. Tak było od początku tej funkcji (0.2.20) – w aucie nie była wtedy sprawdzona.
+- `g21-browser` 0.1.66: okno zostaje w kształcie ekranu (1280×480), a na stronie rozciągany jest sam film – największy film elementu, który jest w pełnym ekranie, dostaje miejsce i rozmiar całego okna. Zmieniany jest tylko styl tego jednego filmu; po wyłączeniu „Rozciągnij" albo wyjściu z pełnego ekranu wraca to, co miał. Robi to własne rozszerzenie przeglądarki (część `page.js`, w każdej ramce – więc także odtwarzacz osadzony z innej witryny); żadnych nowych uprawnień.
+- Przełączenie „Rozciągnij" nie zmienia już rozmiaru okna silnika (trzy z czterech awarii silnika były 7–80 s po zmianie rozmiaru; związek nieudowodniony).
+- Do logu: `full screen: the film over the whole screen (its shape is …)` albo powód, dla którego się nie dało: `no film of this page to stretch`, `this player keeps the film's shape itself` (gdy w pełnym ekranie jest sam element wideo – silnik trzyma wtedy jego kształt bez względu na stronę), `the page holds the film where it is`.
+- Sprawdzone: testy na stanowisku; sam układ (film na całe okno 1280×480 i z powrotem) na stronie YouTube w przeglądarce na komputerze, bez pełnego ekranu. W aucie jeszcze nie.
+
 ## 0.2.24
 
 - Strona Przeglądarki na zegarach i HUD: płynniej, tą samą drogą (właściciel, 2026-11-29: „na hudzie jest okej (…) nie trzeba zmieniać tego wszystkiego, tylko poprawić płynność aktualnego"). Auto, 0.2.23, 2026-11-29: na HUD szło 2–5 stron na sekundę, jedna kosztowała 23–95 ms zegara, a ekran centralny miał w tym czasie 25–30 klatek.
