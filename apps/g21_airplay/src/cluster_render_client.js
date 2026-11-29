@@ -73,20 +73,25 @@ function jsonMessage(obj) {
 
 /* A frame message: u32 ref, u64 id, u16 rect count, rects, pixels. */
 function frameMessage(ref, id, rects, pixels) {
+    /* One buffer, written once, as the service's own client does since 0.8 (it was a zeroed body, the pixels
+     * copied into it, and all of that copied again into the message: a frame's bytes moved three times). */
     const head = 14 + rects.length * 8;
-    const body = Buffer.alloc(head + pixels.length);
-    body.writeUInt32LE(ref >>> 0, 0);
-    body.writeUInt32LE(id % 0x100000000, 4);
-    body.writeUInt32LE(Math.floor(id / 0x100000000), 8);
-    body.writeUInt16LE(rects.length, 12);
+    const bodyLen = head + pixels.length;
+    const m = Buffer.allocUnsafe(5 + bodyLen);
+    m.writeUInt32LE(bodyLen + 1, 0);
+    m[4] = FRAME_T;
+    m.writeUInt32LE(ref >>> 0, 5);
+    m.writeUInt32LE(id % 0x100000000, 9);
+    m.writeUInt32LE(Math.floor(id / 0x100000000), 13);
+    m.writeUInt16LE(rects.length, 17);
     rects.forEach((r, i) => {
-        body.writeUInt16LE(r.x, 14 + i * 8);
-        body.writeUInt16LE(r.y, 16 + i * 8);
-        body.writeUInt16LE(r.w, 18 + i * 8);
-        body.writeUInt16LE(r.h, 20 + i * 8);
+        m.writeUInt16LE(r.x, 19 + i * 8);
+        m.writeUInt16LE(r.y, 21 + i * 8);
+        m.writeUInt16LE(r.w, 23 + i * 8);
+        m.writeUInt16LE(r.h, 25 + i * 8);
     });
-    pixels.copy(body, head);
-    return message(FRAME_T, body);
+    pixels.copy(m, 5 + head);
+    return m;
 }
 
 /* A mesh message: u32 ref, part, vertices, indices, u8 mask, then the

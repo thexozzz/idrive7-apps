@@ -150,3 +150,27 @@ var placed = settingsFactory.fit(1920, 1080, hud);
 assert.ok(placed.w >= hud.w);
 
 console.log('display: outputs stay on at any speed, frames must be YUV');
+
+// the frame message is one buffer written once: the same bytes as the body copied into a message
+(function () {
+    var fs = require('fs');
+    var path = require('path');
+    var src = fs.readFileSync(path.join(__dirname, '..', 'apps', 'g21_airplay', 'src', 'cluster_render_client.js'), 'utf8');
+    var m = /function frameMessage\(ref, id, rects, pixels\) \{[\s\S]*?\r?\n\}/.exec(src);
+    if (!m) { throw new Error('frameMessage not found'); }
+    var make = new Function('FRAME_T', 'return ' + m[0])(0x46);
+    var px = Buffer.alloc(600 * 360 * 3 / 2);
+    var i;
+    for (i = 0; i < px.length; i += 1) { px[i] = (i * 7) & 255; }
+    var rects = [{ x: 4, y: 8, w: 16, h: 32 }, { x: 600, y: 300, w: 2, h: 2 }];
+    var id = 0x100000000 * 3 + 77;
+    var body = Buffer.alloc(14 + rects.length * 8 + px.length);
+    body.writeUInt32LE(9, 0); body.writeUInt32LE(id % 0x100000000, 4); body.writeUInt32LE(Math.floor(id / 0x100000000), 8); body.writeUInt16LE(rects.length, 12);
+    rects.forEach(function (r, n) { body.writeUInt16LE(r.x, 14 + n * 8); body.writeUInt16LE(r.y, 16 + n * 8); body.writeUInt16LE(r.w, 18 + n * 8); body.writeUInt16LE(r.h, 20 + n * 8); });
+    px.copy(body, 14 + rects.length * 8);
+    var old = Buffer.alloc(5 + body.length);
+    old.writeUInt32LE(body.length + 1, 0); old[4] = 0x46; body.copy(old, 5);
+    if (!make(9, id, rects, px).equals(old)) { throw new Error('the frame message changed its bytes'); }
+    if (!make(9, 5, [], px).slice(19).equals(px)) { throw new Error('a whole frame: the pixels follow the head'); }
+    console.log('display: a frame message in one buffer, byte for byte as before');
+}());

@@ -125,7 +125,7 @@ assert.strictEqual(small.i420.length, 400 * 224 * 3 / 2);
         return { _settings: { outputs: function () { return ['cluster', 'hud']; }, picture: function (n) { return boxes[n]; } }, _desk: { airClusterTarget: function () { return 'map'; } },
             _dropMirrorFace: function () {}, _armFace: function () {}, _quality: function () { return { w: 480, h: 288 }; }, _client: { ready: true },
             _mapBox: function (b, w, h) { return fit.projectBox(b, 1920, 720, w, h); },
-            _adapter: { createLayer: function (layer, g) { made[layer] = g; return { ok: true, w: g.vw, h: g.vh }; }, updateFrame: function (l, a) { made[l].sent = a; return { ok: true }; } } };
+            _adapter: { createLayer: function (layer, g) { made[layer] = g; return { ok: true, ref: layer === 'hud' ? 7 : 8, w: g.vw, h: g.vh }; }, updateFrame: function (l, a) { made[l].sent = a; return { ok: true }; } } };
     };
     var page = Buffer.alloc(1796 * 548 * 3 / 2, 100);
     var a = app();
@@ -144,7 +144,35 @@ assert.strictEqual(small.i420.length, 400 * 224 * 3 / 2);
     a = app();
     place.call(a, page, 1796, 548, ['hud'], true);
     assert.ok(made.hud.vh > made.hud.vw && made.hud.vw % 4 === 0 && made.hud.vh % 2 === 0, 'turned: ' + made.hud.vw + 'x' + made.hud.vh);
-    console.log('ok the cluster and the HUD: a film at the KOMBI profile, a page at its window\'s own size');
+    // a layer nobody sees: one picture a second, the newest at once when it is seen again
+    var nm = /AirPlayApp\.prototype\._noteLayer = (function \([^)]*\) \{[\s\S]*?\r?\n\});/.exec(mainSrc);
+    assert.ok(nm, '_noteLayer found');
+    var notes = [];
+    var note = new Function('noteStart', 'return ' + nm[1])(function (t) { notes.push(t); });
+    boxes.hud = { x: 144, y: 163, w: 512, h: 154 };
+    a = app();
+    a._placeMirrorFaces = function (b, w, h) { a._faceAt = 0; return place.call(a, b, w, h, ['hud']); };
+    a._lastFrame = { i420: page, w: 1796, h: 548 };
+    a._streamProtocol = 'airplay';
+    place.call(a, page, 1796, 548, ['hud']);
+    assert.ok(made.hud.sent && a._mirrorFaces.hud.cref === 7, 'the first frame goes');
+    note.call(a, 7, 'stalled', '');
+    note.call(a, 7, 'waiting', 'target acquiring');
+    made.hud.sent = null; a._faceAt = 0; place.call(a, page, 1796, 548, ['hud']);
+    assert.ok(made.hud.sent, 'about to show: every frame');
+    note.call(a, 7, 'waiting', 'target waiting: slot in use');
+    assert.deepStrictEqual(notes, ['cluster-layer 7 unseen: one picture a second']);
+    made.hud.sent = null; a._faceAt = 0; place.call(a, page, 1796, 548, ['hud']);
+    assert.strictEqual(made.hud.sent, null, 'unseen: nothing within the second');
+    a._mirrorFaces.hud.sentAt -= 1500; a._faceAt = 0; place.call(a, page, 1796, 548, ['hud']);
+    assert.ok(made.hud.sent, 'unseen: one picture a second keeps the layer');
+    made.hud.sent = null; a._webGaugeOuts = 'hud'; a._ytGaugeOuts = 'hud';
+    note.call(a, 7, 'shown', '');
+    assert.ok(made.hud.sent, 'seen again: the newest picture at once');
+    assert.deepStrictEqual([a._webGaugeOuts, a._ytGaugeOuts], ['', ''], 'a page and a YouTube film are placed again by their timer');
+    note.call(a, 7, 'waiting', 'target parked: parked'); note.call(a, 7, 'hidden', '');
+    assert.strictEqual(a._layerSeen[7], undefined, 'a layer that is gone is forgotten');
+    console.log('ok the cluster and the HUD: a film at the KOMBI profile, a page at its window\'s own size; an unseen layer one picture a second');
 }());
 var same = fit.scaleToProfile(Buffer.alloc(360 * 240 * 3 / 2), 360, 240, 400, 240);
 assert.strictEqual(same.w, 360, 'already the profile size: passed as it is');

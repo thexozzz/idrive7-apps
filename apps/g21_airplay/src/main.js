@@ -367,6 +367,7 @@ function AirPlayApp() {
     });
     this._client.on('layer', function (ref, state, reason) {
         noteStart('cluster-layer ' + ref + ' ' + state + (reason ? (' ' + reason) : ''));
+        selfLabel._noteLayer(ref, state, reason);
     });
     this._display = display.createDisplayOutputManager({
         settings: this._settings,
@@ -419,7 +420,7 @@ function AirPlayApp() {
     });
     this._menu = menuDraw.createMenuSurface({
         note: noteStart,
-        version: (this._packageJson && this._packageJson.version) || '0.2.22',
+        version: (this._packageJson && this._packageJson.version) || '0.2.23',
         choose: function (name) {
             self._onMenuChoice(name);
         },
@@ -566,7 +567,7 @@ function AirPlayApp() {
         }
     });
     noteStart('constructed');
-    noteStart('version ' + ((this._packageJson && this._packageJson.version) || '0.2.22'));
+    noteStart('version ' + ((this._packageJson && this._packageJson.version) || '0.2.23'));
 }
 
 AirPlayApp.prototype._startedForeground = function () {
@@ -580,7 +581,7 @@ AirPlayApp.prototype._appInitialized = function () {
     noteStart('app-init');
     logger.info(
         'g21_airplay ' + this.getAppId() +
-        ' v' + ((this._packageJson && this._packageJson.version) || '0.2.22') +
+        ' v' + ((this._packageJson && this._packageJson.version) || '0.2.23') +
         ' starting'
     );
     this._writeAirplayAuth();
@@ -4792,6 +4793,39 @@ AirPlayApp.prototype._armFace = function (delay) {
     }, delay > 0 ? delay : 1);
 };
 
+/*
+ * A layer nobody sees gets one picture a second, not every frame (as Maps on cluster does since waze-on-cluster
+ * 0.14.17). Car, 2026-11-22 and 2026-11-29: AirPlay's layer on the cluster waited ("slot in use": another app's map
+ * was there) and the HUD's lost its place 15 times in one session ("slot locked"), and all that time every frame was
+ * scaled and sent. Unseen is only what the renderer writes nothing of: the layer waits and its target is parked,
+ * waiting or unavailable; "acquiring" is about to show and keeps its frames. Seen again: the newest picture at once.
+ */
+AirPlayApp.prototype._noteLayer = function (ref, state, reason) {
+    var unseen = state === 'waiting' && /^target (parked|waiting|unavailable)/.test(String(reason || ''));
+    var was;
+    if (!this._layerSeen) {
+        this._layerSeen = {};
+    }
+    was = this._layerSeen[ref];
+    if (state === 'hidden' || state === 'error') {
+        delete this._layerSeen[ref];
+        return;
+    }
+    this._layerSeen[ref] = { unseen: unseen };
+    if (unseen && !(was && was.unseen)) {
+        noteStart('cluster-layer ' + ref + ' unseen: one picture a second');
+    }
+    if (was && was.unseen && !unseen) {
+        // (a page and a YouTube film that did not change are placed again by their own timer; AirPlay here)
+        this._faceAt = 0;
+        this._webGaugeOuts = '';
+        this._ytGaugeOuts = '';
+        if (this._lastFrame && this._streamProtocol === 'airplay') {
+            this._placeMirrorFaces(this._lastFrame.i420, this._lastFrame.w, this._lastFrame.h);
+        }
+    }
+};
+
 AirPlayApp.prototype._placeMirrorFaces = function (i420, sw, sh, outsOverride, sharp) {
     var self = this;
     var outs = outsOverride || this._settings.outputs();
@@ -4890,6 +4924,11 @@ AirPlayApp.prototype._placeMirrorFaces = function (i420, sw, sh, outsOverride, s
         if (!self._client.ready) {
             return;
         }
+        // (nobody sees this layer: one picture a second, and nothing is scaled for it in between; _noteLayer)
+        face = self._mirrorFaces[name];
+        if (face && self._layerSeen && self._layerSeen[face.cref] && self._layerSeen[face.cref].unseen && (now - (face.sentAt || 0)) < 1000) {
+            return;
+        }
         turned = null;
         legal = sharp ? sharpFrame(name, spec) : kombiFrame(name);
         if (!legal || legal.w > 1920 || legal.h > 720 || (legal.w % 4) !== 0 || (legal.h % 2) !== 0) {
@@ -4928,6 +4967,8 @@ AirPlayApp.prototype._placeMirrorFaces = function (i420, sw, sh, outsOverride, s
             face = {
                 key: key,
                 layer: spec.layer,
+                cref: made.ref,
+                sentAt: 0,
                 vw: made.w,
                 vh: made.h,
                 atlas: null,
@@ -4948,6 +4989,7 @@ AirPlayApp.prototype._placeMirrorFaces = function (i420, sw, sh, outsOverride, s
         } else if (sent.ok) {
             face.fail = '';
         }
+        face.sentAt = now;
     });
     return true;
 };

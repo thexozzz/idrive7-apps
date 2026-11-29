@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.2.23
+
+- Dwie poprawki wzięte z tygodnia zmian w MGU Store (`idrive-apps`, 2026-11-21 – 2026-11-29; właściciel: „Tak, wdróż obie").
+- Zegary i HUD: warstwa, której nikt nie widzi, dostaje jeden obraz na sekundę zamiast każdej klatki, i nic nie jest dla niej skalowane pomiędzy (tak robi „Maps on cluster" od `waze-on-cluster` 0.14.17). Auto, 2026-11-22 i 2026-11-29: warstwa AirPlay na zegarach czekała („slot in use" – miejsce mapy zajęte przez inną aplikację), a na HUD 15 razy w jednej sesji traciła miejsce („slot locked") – i przez cały ten czas każda klatka była skalowana i wysyłana. „Niewidoczna" to tylko stan, w którym renderer niczego z niej nie rysuje: warstwa czeka, a jej cel jest zaparkowany, czeka albo jest niedostępny; „acquiring" (zaraz się pokaże) dostaje klatki jak dotąd. Gdy warstwa wraca na ekran, najnowszy obraz idzie od razu (AirPlay natychmiast, strona i film YouTube przy następnym takcie zegara, do 42 ms).
+- Do logu przy przejściu: `cluster-layer N unseen: one picture a second`.
+- Klient `cluster-render`: wiadomość z klatką jest składana w jednym buforze (jak w kliencie narzędzia od 0.8). Dotąd bufor był zerowany, piksele kopiowane do niego, a całość kopiowana jeszcze raz – trzy przejścia po bajtach każdej klatki zamiast jednego. Bajty wiadomości są te same (test porównuje je ze starym sposobem).
+- Nie wzięte: klatki przez pamięć współdzieloną (`cluster-render` 0.8.8) – tylko dla klienta w C++, nasza aplikacja działa w Node 8; przeniesienie usług do `standard.slice` – przeglądarka ma u nas celowo wyższy priorytet (pomiar z 2026-11-15).
+- Sprawdzone testami na stanowisku; w aucie jeszcze nie. Zysku w aucie nie znam.
+
 ## 0.2.22
 
 - Z logu auta (2026-11-29): silnik Przeglądarki zakończył się sam (SIGSEGV) po raz czwarty – 7 s po wyjściu z pełnego ekranu, tuż po włączeniu i wyłączeniu „Rozciągnij". Trzy z czterech takich awarii nastąpiły 7–80 s po zmianie rozmiaru obrazu podczas filmu. Przyczyna NIEZNANA: log trzymał po jednym wierszu z każdej (albo żadnego). Silnik sam wstał po 12 s na tych samych stronach.
