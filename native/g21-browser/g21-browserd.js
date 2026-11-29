@@ -520,6 +520,22 @@ async function fillFromZip(m, zip, dir, progress) {
         }
     } finally { fs.closeSync(fd); }
 }
+/*
+ * What is kept of an engine that ended by itself. Car, 2026-11-29: the fourth SIGSEGV, three of the four 7-80 s after
+ * the picture's size changed during a film, and the log held one line of each (or none). Now: how long it ran, its
+ * memory, how long ago the picture's size changed and from what to what, and the last 20 lines the engine said.
+ */
+function exitEvidence(err, upAt, sizes, memMb, now) {
+    const out = [];
+    let head = 'engine exit: up ' + (upAt ? Math.round((now - upAt) / 1000) : 0) + ' s' + (memMb ? ', memory ' + memMb + ' MB' : '');
+    if (sizes && sizes.n > 0) head += ', ' + ((now - sizes.at) / 1000).toFixed(1) + ' s after the picture became ' + sizes.now + ' (was ' + sizes.was + '), ' + sizes.n + ' size change(s) in this run';
+    else head += ', the picture kept its size' + (sizes ? ' (' + sizes.now + ')' : '');
+    out.push(head);
+    String(err || '').split('\n').map((l) => l.trim()).filter((l) => l && !/dbus|Floss|bluez/i.test(l)).slice(-20).forEach((l) => out.push('engine exit: said: ' + l.slice(0, 300)));
+    return out;
+}
+// a download that failed because there is no way out yet (the uplink comes up some seconds after the unit): worth another try
+const NO_NETWORK_RE = /ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ECONNREFUSED|ECONNRESET|ETIMEDOUT/;
 // manifest.source.url -> file, in a child as the engine uid (root has no internet here); pct to progress
 function fetchEngine(o, url, dest, ids, progress) {
     return new Promise((resolve, reject) => {
@@ -537,7 +553,7 @@ function fetchEngine(o, url, dest, ids, progress) {
         child.on('exit', (code) => {
             if (code === 0) return resolve();
             o.log('engine download failed (' + code + '): ' + err.trim().split('\n').pop());
-            return reject(new UserError(code === 4 ? 'za mało miejsca na pobranie silnika' : 'nie udało się pobrać silnika: sprawdź internet w aucie'));
+            return reject(Object.assign(new UserError(code === 4 ? 'za mało miejsca na pobranie silnika' : 'nie udało się pobrać silnika: sprawdź internet w aucie'), { detail: err.trim().split('\n').pop() || '' }));
         });
     });
 }
@@ -1644,8 +1660,16 @@ Daemon.prototype.installApp = async function (text) {
     try {
         this.log('app: downloading ' + r.owner + '/' + r.repo + ' (' + r.ref + ')');
         this.emit({ ev: 'app', phase: 'downloading', pct: 0 });
-        try { await fetchEngine(o, r.url, tgz, ids, (pct) => this.emit({ ev: 'app', phase: 'downloading', pct: pct })); }
-        catch (e) { throw new UserError('nie udało się pobrać repozytorium: czy jest publiczne i czy auto ma internet?'); }
+        // (car, 2026-11-29: ENOTFOUND codeload.github.com 15 s after the tool started; the import just failed)
+        const tries = o.appTries || 3, pause = o.appRetryMs !== undefined ? o.appRetryMs : 5000;
+        for (let n = 1; ; n += 1) {
+            try { await fetchEngine(o, r.url, tgz, ids, (pct) => this.emit({ ev: 'app', phase: 'downloading', pct: pct })); break; }
+            catch (e) {
+                if (n >= tries || !NO_NETWORK_RE.test(e.detail || '')) throw new UserError('nie udało się pobrać repozytorium: czy jest publiczne i czy auto ma internet?');
+                this.log('app: no way to the network yet: try ' + (n + 1) + ' of ' + tries + ' in ' + (pause / 1000) + ' s');
+                await sleep(pause);
+            }
+        }
         const st = fs.lstatSync(tgz);
         if (!st.isFile() || st.size > APP_LIMITS.archive) throw new UserError('repozytorium jest za duże');
         mkdirp(o.appsDir, 0o755);
@@ -2189,7 +2213,13 @@ Daemon.prototype.frameFps = function () { return this.policy().frames === 'direc
 Daemon.prototype.frameTell = function (line) { const f = this.frame; if (f && f.g21wl) { try { f.stdin.write(line + '\n'); } catch (x) { /* its exit follows */ } } };
 // nobody is watching: the engine is not asked for frames (it stops drawing); somebody is: it draws again
 Daemon.prototype.frameRun = function (on) { this.frameRunning = !!on; if (!on) this.framePaused = Date.now(); this.frameTell('run ' + (on ? 1 : 0)); };
-Daemon.prototype.frameSize = function (w, h) { this.frameTell('size ' + w + ' ' + h); };
+Daemon.prototype.frameSize = function (w, h) {
+    const s = w + 'x' + h, was = this.sizes;
+    // (for exitEvidence: when the picture's size last changed in this run of the engine, and from what)
+    if (!was) this.sizes = { at: Date.now(), now: s, was: '', n: 0 };
+    else if (was.now !== s) this.sizes = { at: Date.now(), now: s, was: was.now, n: was.n + 1 };
+    this.frameTell('size ' + w + ' ' + h);
+};
 Daemon.prototype.startFrame = function () {
     const direct = !!this.direct, css = this.want ? pageCss(this.want.w, this.want.h, this.zoom, this.picture()) : null;
     // (a frame tool of the other kind, or a window of the last engine: a new one)
@@ -2819,8 +2849,9 @@ Daemon.prototype.launch = async function (dirs, url, sandbox) {
         env.MESA_GLSL_CACHE_MAX_SIZE = '64M';
     }
     const child = cp.spawn(path.join(dirs.engine, dirs.binary || 'chrome-headless-shell'), this.engineArgs(dirs, url, sandbox), Object.assign(this.gpu ? this.gpuIds() : this.ids(), { cwd: '/', env: env, stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] }));
-    const e = { child: child, cdp: null, session: '', target: '', mainFrame: '', down: null, err: '', product: '' };
+    const e = { child: child, cdp: null, session: '', target: '', mainFrame: '', down: null, err: '', product: '', upAt: Date.now() };
     this.engine = e;
+    this.sizes = null;
     child.stderr.on('data', (d) => {
         if (e.err.length < 6000) e.err += d; else e.err = e.err.slice(0, 3000) + (e.err.slice(3000) + d).slice(-3000);
         // (the GPU mode: what the shim and the engine's graphics process say goes to the log, 40 lines a start)
@@ -3188,6 +3219,7 @@ Daemon.prototype.onEngineExit = function (e, code, sig) {
     clearInterval(this.pollTimer);
     const tail = e.err.split('\n').filter((l) => /FATAL|ERROR|error while loading|No usable sandbox|cannot|spawn/.test(l) && !/dbus|Floss|bluez/i.test(l)).slice(-3).join(' | ').slice(0, 500);
     this.log('engine exited ' + (sig || code) + (tail ? ': ' + tail : ''));
+    exitEvidence(e.err, e.upAt, this.sizes, this.perf && this.perf.memMb, Date.now()).forEach((l) => this.log(l));
     // (in the GPU mode: the mode is off; the next start is on the processor, and the app says why)
     if (this.gpu) { this.gpu = false; this.gpuWant = false; this.gpuWhy = NOTE_GPU_OFF; try { this.saveSettings({ gpu: 'off' }); } catch (x) { /* logged on use */ } clearTimeout(this.gpuTimer); this.gpuMark(false); this.log('gpu: the engine ended in the GPU mode: the mode is off'); }
     if (!this.starting) this.set({ engine: 'failed', err: 'silnik się zatrzymał: odśwież', loading: false, live: false });
@@ -3424,6 +3456,7 @@ Daemon.prototype.close = async function () {
 };
 
 module.exports = {
+    exitEvidence: exitEvidence, NO_NETWORK_RE: NO_NETWORK_RE,
     parseRepo: parseRepo, untarGz: untarGz, APPS_RE: APPS_RE, APP_LIMITS: APP_LIMITS,
     pageCss: pageCss, readPolicy: readPolicy, POLICY_DEFAULT: POLICY_DEFAULT, installHelper: installHelper, Daemon: Daemon, toUrl: toUrl, sysInfo: sysInfo, chromeAddr: chromeAddr, recentUrl: recentUrl, startPage: startPage, blockedV4: blockedV4, ipv4: ipv4, loadManifest: loadManifest, installEngine: installEngine, fillFromZip: fillFromZip, havePack: havePack, engineReady: engineReady, engineDir: engineDir, pickEngineUid: pickEngineUid, defaults: defaults, ZOOMS: ZOOMS, SOURCE_RE: SOURCE_RE };
 

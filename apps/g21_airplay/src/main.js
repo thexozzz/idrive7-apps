@@ -46,8 +46,10 @@ function ytHeight(h) {
 }
 var YT_GAUGE_MS = 42;
 
+// Each line starts with the time (UTC, as the tools' logs): the car's log of 2026-11-29 could not say whether the HUD
+// lost its place 15 times in a minute or in a quarter of an hour, nor be laid beside the tools' logs.
 function noteStart(text) {
-    var line = String(text) + '\n';
+    var line = new Date().toISOString() + ' ' + String(text) + '\n';
     ['../data/start.log', 'data/start.log', '/tmp/g21-airplay-start.log'].forEach(function (file) {
         try {
             fs.appendFileSync(file, line);
@@ -417,7 +419,7 @@ function AirPlayApp() {
     });
     this._menu = menuDraw.createMenuSurface({
         note: noteStart,
-        version: (this._packageJson && this._packageJson.version) || '0.2.21',
+        version: (this._packageJson && this._packageJson.version) || '0.2.22',
         choose: function (name) {
             self._onMenuChoice(name);
         },
@@ -564,6 +566,7 @@ function AirPlayApp() {
         }
     });
     noteStart('constructed');
+    noteStart('version ' + ((this._packageJson && this._packageJson.version) || '0.2.22'));
 }
 
 AirPlayApp.prototype._startedForeground = function () {
@@ -577,7 +580,7 @@ AirPlayApp.prototype._appInitialized = function () {
     noteStart('app-init');
     logger.info(
         'g21_airplay ' + this.getAppId() +
-        ' v' + ((this._packageJson && this._packageJson.version) || '0.2.21') +
+        ' v' + ((this._packageJson && this._packageJson.version) || '0.2.22') +
         ' starting'
     );
     this._writeAirplayAuth();

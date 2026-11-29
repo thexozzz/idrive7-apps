@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.2.22
+
+- Z logu auta (2026-11-29): silnik Przeglądarki zakończył się sam (SIGSEGV) po raz czwarty – 7 s po wyjściu z pełnego ekranu, tuż po włączeniu i wyłączeniu „Rozciągnij". Trzy z czterech takich awarii nastąpiły 7–80 s po zmianie rozmiaru obrazu podczas filmu. Przyczyna NIEZNANA: log trzymał po jednym wierszu z każdej (albo żadnego). Silnik sam wstał po 12 s na tych samych stronach.
+- `g21-browser` 0.1.65, dowody awarii: gdy silnik kończy się sam, do logu idą wiersze `engine exit:` – ile działał, ile miał pamięci, ile sekund wcześniej zmienił się rozmiar obrazu (z jakiego na jaki, która to zmiana w tym uruchomieniu) i ostatnie 20 wierszy tego, co silnik powiedział. To jest zbieranie dowodów, nie naprawa: następna awaria ma pokazać przyczynę albo obalić związek ze zmianą rozmiaru.
+- `g21-browser` 0.1.65: pobranie aplikacji do „Aplikacje" jest ponawiane (3 próby co 5 s), gdy auto nie ma jeszcze drogi do sieci (auto, 2026-11-29: `ENOTFOUND codeload.github.com` 15 s po starcie narzędzia – import po prostu się nie udał). Repozytorium, którego nie ma, albo za duże nie jest ponawiane. Sama pętla ponowień nie ma testu; sprawdzone jest tylko rozpoznanie błędu.
+- Log aplikacji: każdy wiersz zaczyna się od czasu (UTC, jak logi narzędzi), a przy starcie jest wiersz `version`. Z logu z 2026-11-29 nie dało się odczytać, czy obraz na HUD znikał 15 razy w minutę, czy w kwadrans, ani która wersja aplikacji była w aucie.
+- Sprawdzone testami na stanowisku; w aucie jeszcze nie.
+
 ## 0.2.21
 
 - Przeglądarka na zegarach i HUD: strona idzie tam do 24 razy na sekundę zamiast 8 (właściciel, 2026-11-22: „Tak, podnieś"). Film puszczony na stronie był tam dotąd pokazem 8 obrazów na sekundę.

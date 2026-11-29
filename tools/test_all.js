@@ -35,6 +35,7 @@ var tools = [
     path.join(__dirname, 'test_browser_app.js'),
     path.join(__dirname, 'test_browser_tool.js'),
     path.join(__dirname, 'test_browser_native.js'),
+    path.join(__dirname, 'test_engine_exit.js'),
     path.join(__dirname, 'test_logship.js'),
     path.join(__dirname, 'test_logship_daemon.js'),
     path.join(__dirname, 'test_car_bridge.js'),
