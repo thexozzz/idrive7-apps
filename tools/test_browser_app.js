@@ -33,7 +33,7 @@ function ops(frame) {
 }
 
 // ---- the menu (0.1.214): the modules on the home screen; Przeglądarka is one of them, Aplikacje holds the apps
-assert.deepStrictEqual(menu.ROOT_ITEMS.map(function (i) { return i.name; }), ['youtube', 'airplay', 'browser', 'apps', 'system']);
+assert.deepStrictEqual(menu.ROOT_ITEMS.map(function (i) { return i.name; }), ['youtube', 'mobile', 'browser', 'apps', 'system']);
 assert.strictEqual(menu.ROOT_ITEMS[3].title, 'Aplikacje');
 assert.strictEqual(menu.ROOT_ITEMS[2].title, 'Przeglądarka');
 var rootFrame = menu.buildFrame(menu.ROOT_ITEMS, 1, 1920, 720, '', 'THEiPlay', '0.1.136', null, null, null, 'THEiPlay', null, null);

@@ -80,6 +80,19 @@ done.push(save('42-theme-store', menuFrame('apps-store', 0, '', 'Sklep', null)))
 menu.useTheme('store');
 done.push(save('43-app-starting', menu.buildWebFrame(1920, 720, { connected: true, engine: 'starting', app: 'hello', appName: 'Hello THEiPlay' })));
 done.push(save('44-app-running', menu.buildWebFrame(1920, 720, { connected: true, engine: 'ready', live: true, video: true, w: 1796, h: 580, app: 'hello', appName: 'Hello THEiPlay' })));
+// Urządzenia mobilne: the two tiles, Android's list with phones in it, a phone on the screen
+done.push(save('46-mobile', menuFrame('mobile', 1, '', 'THEiPlay', null)));
+var droidRows = items('android');
+droidRows[0].hint = 'urządzenia: 3';
+droidRows.splice(1, 0, { name: 'droid-dev-0', title: 'Pixel 7', hint: 'USB · gotowy', icon: 'desktop' },
+    { name: 'droid-dev-1', title: 'SM-G991B', hint: 'Wi-Fi · znaleziony', icon: 'desktop' },
+    { name: 'droid-dev-2', title: 'adb-R58M12345-xYz', hint: 'czeka na kod', icon: 'desktop' });
+done.push(save('47-android-list', menuFrame('android', 1, 'połączono z 192.168.43.1:5555', 'THEiPlay', null, { items: droidRows })));
+done.push(save('48-android-settings', menuFrame('android-set', 0, '', 'THEiPlay', null)));
+menu.useTheme('android');
+done.push(save('49-android-connecting', menu.buildWebFrame(1920, 720, { connected: true, engine: 'starting', app: 'android', appName: 'Pixel 7', droid: true, dnote: 'potwierdź na telefonie: „Zezwolić na debugowanie?”' })));
+done.push(save('50-android-portrait', menu.buildWebFrame(1920, 720, { connected: true, engine: 'ready', live: true, video: true, w: 472, h: 1024, app: 'android', appName: 'Pixel 7', droid: true, back: true })));
+done.push(save('51-android-landscape', menu.buildWebFrame(1920, 720, { connected: true, engine: 'ready', live: true, video: true, w: 1024, h: 472, app: 'android', appName: 'Pixel 7', droid: true, back: true })));
 menu.useTheme('browser');
 done.push(save('45-browser', menu.buildWebFrame(1920, 720, { connected: true, engine: 'ready', live: true, video: true, w: 1796, h: 548, url: 'https://example.com/', title: 'Example', zoom: 1 })));
 menu.useTheme('base');

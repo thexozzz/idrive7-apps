@@ -215,6 +215,18 @@ var EN = {
     'Aplikacje': 'Apps',
     'Ustawienia': 'Settings',
     'Sklep': 'Store',
+    'Urządzenia mobilne': 'Mobile devices',
+    'Szukaj urządzeń': 'Search for devices',
+    'Dodaj ręcznie': 'Add by hand',
+    'Paruj kodem': 'Pair with a code',
+    'adres IP i port': 'IP address and port',
+    'ekran telefonu': 'the phone\'s screen',
+    'urządzenia mobilne': 'mobile devices',
+    'Dźwięk telefonu': 'Phone sound',
+    'Ekran telefonu': 'Phone screen',
+    'Klatki na sekundę': 'Frames a second',
+    'Łączę z telefonem': 'Connecting to the phone',
+    'Brak narzędzia Android': 'The Android tool is missing',
     'Strony przeglądarki': 'Browser pages',
     'Importuj z git': 'Import from git',
     'Aplikacja testowa': 'Test app',
@@ -480,6 +492,9 @@ function themeOf(label, mark) {
 var THEMES = {
     base: themeOf('', UI_ACCENT),
     airplay: themeOf('AirPlay', 0x6FAEDDFF),
+    // Urządzenia mobilne (the page that holds AirPlay and Android) in AirPlay's blue; Android in a green of its own
+    mobile: themeOf('Urządzenia mobilne', 0x6FAEDDFF),
+    android: themeOf('Android', 0x8FCB7AFF),
     youtube: themeOf('YouTube', 0xD9706CFF),
     browser: themeOf('Przeglądarka', 0x6BBF9FFF),
     store: themeOf('Aplikacje', 0xA594D6FF)
@@ -488,6 +503,12 @@ var THEME = THEMES.base;
 function themeFor(screen) {
     if (screen === 'airplay' || screen === 'air-out' || screen === 'air-box' || screen === 'stream') {
         return 'airplay';
+    }
+    if (screen === 'mobile') {
+        return 'mobile';
+    }
+    if (screen === 'android' || screen === 'android-set') {
+        return 'android';
     }
     if (screen === 'youtube' || screen === 'yt-login' || screen === 'yt-browse') {
         return 'youtube';
@@ -847,7 +868,8 @@ var FONT = {
 // row of the old list is inside one of the three.
 var ROOT_ITEMS = [
     { name: 'youtube', title: 'YouTube', hint: 'filmy', icon: 'play', theme: 'youtube' },
-    { name: 'airplay', title: 'AirPlay', hint: 'lustro iPhone', icon: 'airplay', theme: 'airplay' },
+    // (AirPlay's tile until 0.2.25: owner, 2026-11-29, "w menu głównym dodaj zakładkę Urządzenia mobilne i tam ma być to i airplay")
+    { name: 'mobile', title: 'Urządzenia mobilne', hint: 'AirPlay, Android', icon: 'airplay', theme: 'mobile' },
     { name: 'browser', title: 'Przeglądarka', hint: 'strony internetowe', icon: 'globe', theme: 'browser' },
     { name: 'apps', title: 'Aplikacje', hint: 'aplikacje internetowe', icon: 'grid', theme: 'store' },
     { name: 'system', title: 'Ustawienia', hint: 'obraz, sterowanie', icon: 'gear', theme: 'base' }
@@ -861,6 +883,33 @@ var MEDIA_ITEMS = [
     { name: 'media-back', title: 'Wstecz', hint: 'strona główna', icon: 'back' }
 ];
 MEDIA_ITEMS.tiles = true;
+
+// Urządzenia mobilne: a phone's screen on the car's. AirPlay (an iPhone sends its picture) and Android (the car
+// asks a phone in adb debugging mode for its picture: the tool g21-android, adb + scrcpy).
+var MOBILE_ITEMS = [
+    { name: 'airplay', title: 'AirPlay', hint: 'lustro iPhone', icon: 'airplay' },
+    { name: 'android', title: 'Android', hint: 'ekran telefonu', icon: 'desktop' },
+    { name: 'mobile-back', title: 'Wstecz', hint: 'strona główna', icon: 'back' }
+];
+MOBILE_ITEMS.tiles = true;
+// Android: main.js puts the phones (found, connected, remembered) between "Szukaj urządzeń" and "Dodaj ręcznie"
+var ANDROID_ITEMS = [
+    { name: 'droid-scan', title: 'Szukaj urządzeń', hint: 'Wi-Fi i USB', icon: 'globe' },
+    { name: 'droid-add', title: 'Dodaj ręcznie', hint: 'adres IP i port', icon: 'tag' },
+    { name: 'droid-pair', title: 'Paruj kodem', hint: 'Android 11 i nowszy', icon: 'unlock' },
+    { name: 'droid-settings', title: 'Ustawienia', hint: 'obraz i dźwięk', icon: 'gear' },
+    { name: 'droid-back', title: 'Wstecz', hint: 'urządzenia mobilne', icon: 'back' }
+];
+// Android > Ustawienia: main.js puts "Usuń: <phone>" rows before the way back
+var ANDROID_SET_ITEMS = [
+    { name: 'dset-size', title: 'Rozdzielczość', hint: '1024', icon: 'desktop' },
+    { name: 'dset-fps', title: 'Klatki na sekundę', hint: '30', icon: 'play' },
+    { name: 'dset-rate', title: 'Jakość obrazu', hint: '4 Mb/s', icon: 'desktop' },
+    { name: 'dset-audio', title: 'Dźwięk telefonu', hint: 'głośniki auta', icon: 'play' },
+    { name: 'dset-mode', title: 'Tryb', hint: 'ekran telefonu', icon: 'grid' },
+    { name: 'dset-screen', title: 'Ekran telefonu', hint: 'włączony', icon: 'unlock' },
+    { name: 'dset-back', title: 'Wstecz', hint: 'Android', icon: 'back' }
+];
 
 // what the old main list held besides the players
 /*
@@ -1139,6 +1188,9 @@ var SCREENS = {
     label: LABEL_ITEMS,
     settings: SETTINGS_ITEMS,
     multimedia: MEDIA_ITEMS,
+    mobile: MOBILE_ITEMS,
+    android: ANDROID_ITEMS,
+    'android-set': ANDROID_SET_ITEMS,
     system: SYSTEM_ITEMS,
     'apps-store': STORE_ITEMS,
     apps: APPS_ITEMS,
@@ -1639,7 +1691,7 @@ function tiledList(items) {
 }
 
 // the home screen: the list of the modules (also when it comes as a copy without the mark)
-var MODULE_THEME = { youtube: 'youtube', airplay: 'airplay', browser: 'browser', apps: 'store', system: 'base' };
+var MODULE_THEME = { youtube: 'youtube', airplay: 'airplay', mobile: 'mobile', browser: 'browser', apps: 'store', system: 'base' };
 function homeList(items) {
     return !!(items && (items.home || (items.length >= 4 && items[0] && items[0].name === 'youtube' && items[items.length - 1] && items[items.length - 1].name === 'system')));
 }
@@ -1909,6 +1961,12 @@ function crumbFor(name, head, where) {
         base = 'Ustawienia > Ogólne';
     } else if (name === 'sys-info') {
         base = 'Ogólne > O systemie';
+    } else if (name === 'mobile') {
+        base = 'Urządzenia mobilne';
+    } else if (name === 'android') {
+        base = 'Urządzenia mobilne > Android';
+    } else if (name === 'android-set') {
+        base = 'Android > Ustawienia';
     } else if (name === 'apps') {
         base = 'Aplikacje';
     } else if (name === 'apps-store') {
@@ -3497,7 +3555,16 @@ function drawRow(draw, bubble, item, title, hint, focus) {
         wy = y + 30;
         draw.round(wx, wy, well, well, 24, focus ? tone : (hov ? 0x323741FF : WELL));
         draw.icon(item.icon || 'play', wx + (well - side) / 2, wy + (well - side) / 2, bubble.iconPx, focus ? PAGE : tone);
-        draw.rect(x + 28, y + h - 104, 40, 3, tone);
+        // (a name too long for the tile goes on two lines at its first space: "Urządzenia mobilne")
+        var nameTop = '';
+        if (title.indexOf(' ') > 0 && draw.textWidth(title, bubble.scale, 'bold') > w - 56) {
+            nameTop = title.slice(0, title.indexOf(' '));
+            title = title.slice(title.indexOf(' ') + 1);
+        }
+        draw.rect(x + 28, y + h - 104 - (nameTop ? 52 : 0), 40, 3, tone);
+        if (nameTop) {
+            draw.text(draw.fit(nameTop, bubble.scale, w - 56), x + 28, y + h - 92 - 52, bubble.scale, (focus || hov) ? INK : SOFT, 'bold');
+        }
         draw.text(draw.fit(title, bubble.scale, w - 56), x + 28, y + h - 92, bubble.scale, (focus || hov) ? INK : SOFT, 'bold');
         if (hint) {
             draw.text(draw.fit(hint, 3, w - 56), x + 28, y + h - 44, 3, focus ? HINT : MUTED);
@@ -3931,6 +3998,21 @@ function webLayout(width, height) {
 
 // what the page area says while there is no picture
 function webStatus(web) {
+    if (web.droid) {
+        if (!web.connected) {
+            return { title: 'Brak narzędzia Android', hint: 'zainstaluj je w MGU Store', busy: false };
+        }
+        if (web.engine === 'failed') {
+            return { title: web.err || 'telefon nie odpowiada', hint: 'wróć i wybierz urządzenie ponownie', busy: false };
+        }
+        if (web.away && web.live) {
+            return { title: 'Telefon jest na innym ekranie', hint: web.away, busy: false };
+        }
+        if (web.live && !web.video) {
+            return { title: 'Brak obrazu telefonu', hint: 'renderer bez warstwy wideo', busy: false };
+        }
+        return { title: 'Łączę z telefonem', hint: web.dnote || '', busy: true };
+    }
     if (!web.connected) {
         return { title: 'Brak narzędzia Przeglądarka', hint: 'zainstaluj je w MGU Store', busy: false };
     }
@@ -4015,6 +4097,99 @@ function webWideBox() {
     return { x: CONTENT.x, y: CONTENT.y, w: CONTENT.w & ~3, h: CONTENT.h & ~1 };
 }
 
+// where a picture of w x h sits in a box: its own shape, as large as the box lets it, in the middle
+function droidFit(box, w, h) {
+    var s;
+    var fw;
+    var fh;
+    if (!(w > 0 && h > 0)) {
+        return { x: box.x, y: box.y, w: box.w, h: box.h };
+    }
+    s = Math.min(box.w / w, box.h / h);
+    fw = Math.max(2, Math.floor(w * s) & ~1);
+    fh = Math.max(2, Math.floor(h * s) & ~1);
+    return { x: box.x + Math.floor((box.w - fw) / 2), y: box.y + Math.floor((box.h - fh) / 2), w: fw, h: fh };
+}
+function droidBox() {
+    return { x: CONTENT.x, y: CONTENT.y, w: CONTENT.w & ~3, h: (CONTENT.h - APP_NAV_H) & ~1 };
+}
+
+/*
+ * An Android phone (Urządzenia mobilne > Android): its picture in the middle of the app's part of the screen, in its
+ * own shape, and under it a bar as a phone has: Back, Home, Recent apps. Beside them what a hand would do on the
+ * phone itself (volume, the notification shade, turning, the power key), THEiPlay's keyboard for typing into the
+ * phone, the way out and "Ekrany". A touch or the cursor's click on the picture is a finger on the phone's screen.
+ */
+function buildDroidFrame(draw, lay, info) {
+    var box = droidBox();
+    var pic = droidFit(box, info.w, info.h);
+    var navY = CONTENT.y + CONTENT.h - APP_NAV_H;
+    var mid = CONTENT.x + Math.floor(CONTENT.w / 2);
+    var by = navY + 5;
+    var bh = APP_NAV_H - 10;
+    var right = CONTENT.x + CONTENT.w - 14;
+    var hits = [];
+    var c;
+    var i;
+    var name = info.appName || 'Android';
+    function btn(nm, x, w) {
+        var b = { name: nm, x: x, y: by, w: w, h: bh };
+        drawBtn(draw, b, '');
+        hits.push(b);
+        return { cx: x + Math.floor(w / 2), cy: by + Math.floor(bh / 2) };
+    }
+    draw.rect(box.x, box.y, box.w, box.h, 0x000000FF);
+    draw.video(pic.x, pic.y, pic.w, pic.h, 1);
+    draw.grad(CONTENT.x, navY, CONTENT.w, APP_NAV_H, HEAD_A, HEAD_B);
+    draw.rect(CONTENT.x, navY, CONTENT.w, 1, LINE);
+    // whose bar this is: the phone's name
+    draw.text(draw.fit(name, 3, mid - 245 - 16 - 2 * 68 - CONTENT.x - 48), CONTENT.x + 24, navY + 14, 3, ACCENT, 'bold');
+    // volume, left of the phone's three buttons
+    c = btn('web-droid-voldown', mid - 245 - 16 - 2 * 68, 60);
+    draw.line(c.cx - 8, c.cy, c.cx + 8, c.cy, 3, INK);
+    c = btn('web-droid-volup', mid - 245 - 16 - 68, 60);
+    draw.line(c.cx - 8, c.cy, c.cx + 8, c.cy, 3, INK);
+    draw.line(c.cx, c.cy - 8, c.cx, c.cy + 8, 3, INK);
+    // Back, Home, Recent apps
+    c = btn('web-app-back', mid - 245, 150);
+    chevron(draw, 'w', c.cx, c.cy, 9, 3.5, INK);
+    c = btn('web-droid-home', mid - 75, 150);
+    draw.stroke(c.cx - 10, c.cy - 10, 20, 20, 10, 2.5, INK);
+    c = btn('web-droid-recents', mid + 95, 150);
+    draw.stroke(c.cx - 9, c.cy - 9, 18, 18, 3, 2.5, INK);
+    // from the right: Ekrany, the way out, the keyboard, the shade, turning, the power key
+    drawWebWhere(draw, hits, { name: 'web-where', x: right - 148, y: by, w: 148, h: bh }, info);
+    c = btn('web-exit', right - 148 - 68, 60);
+    draw.line(c.cx - 8, c.cy - 8, c.cx + 8, c.cy + 8, 3, INK);
+    draw.line(c.cx + 8, c.cy - 8, c.cx - 8, c.cy + 8, 3, INK);
+    c = btn('web-keys', right - 148 - 2 * 68, 60);
+    draw.stroke(c.cx - 16, c.cy - 10, 32, 20, 4, 2.5, INK);
+    for (i = 0; i < 4; i += 1) {
+        draw.rect(c.cx - 11 + i * 6.5, c.cy - 5, 3, 3, INK);
+    }
+    draw.rect(c.cx - 8, c.cy + 2, 16, 3, INK);
+    c = btn('web-droid-notify', right - 148 - 3 * 68, 60);
+    draw.rect(c.cx - 10, c.cy - 8, 20, 3, INK);
+    draw.rect(c.cx - 10, c.cy - 1, 20, 3, INK);
+    draw.rect(c.cx - 10, c.cy + 6, 12, 3, INK);
+    c = btn('web-droid-rotate', right - 148 - 4 * 68, 60);
+    webReloadGlyph(draw, c.cx, c.cy, INK);
+    c = btn('web-droid-power', right - 148 - 5 * 68, 60);
+    powerSign(draw, c.cx, c.cy + 1, 10, 2.5, INK);
+    webSheet(draw, lay, info, hits);
+    if (info.mouse && info.w > 0 && info.h > 0) {
+        var ax = pic.x + Math.max(0, Math.min(pic.w - 1, Math.round((info.cx || 0) * pic.w / info.w)));
+        var ay = pic.y + Math.max(0, Math.min(pic.h - 1, Math.round((info.cy || 0) * pic.h / info.h)));
+        draw.quad([[ax - 2, ay - 4], [ax - 2, ay + 27], [ax + 21, ay + 19]], 0x101010FF);
+        draw.quad([[ax, ay], [ax, ay + 22], [ax + 16, ay + 16]], 0xFFFFFFFF);
+    }
+    return {
+        frame: packFrame(draw, { webHits: hits }),
+        rects: draw.rects,
+        layout: { webHits: hits, webPage: pic, web: lay, video: true, app: true, droid: true }
+    };
+}
+
 function buildWebFrame(width, height, web) {
     var draw = new FrameBuilder();
     var lay = webLayout(width, height);
@@ -4040,6 +4215,9 @@ function buildWebFrame(width, height, web) {
     var secure;
     var i;
     draw.clear(0);
+    if (showVideo && info.droid) {
+        return buildDroidFrame(draw, lay, info);
+    }
     if (showVideo && info.app && !info.fs) {
         // An app from Sklep is an app, not a page in a browser: no address bar, no browser buttons; its page has
         // the whole part of the screen the app gets touches from. "Zamknij" floats at its top right; the knob
@@ -4761,10 +4939,10 @@ function createMenuSurface(opts) {
             var webInfo = {
                 connected: webView.connected, engine: webView.engine, err: webView.err, url: webView.url, title: webView.title,
                 loading: webView.loading, back: webView.back, fwd: webView.fwd, live: webView.live, zoom: webView.zoom,
-                editable: webView.editable, pct: webView.pct, ask: webView.ask, w: webView.w, h: webView.h, mouse: !!webView.mouse && !pointer, cx: webView.cx, cy: webView.cy, fs: !!webView.fs, stretch: !!webView.stretch, wide: !!webView.wide, away: webView.away || '', film: webView.film || null, fsBox: webView.fsBox, fsFull: !!webView.fsFull, app: webView.app || '', appName: webView.appName || '', where: !!(whereOpen && whereMode === 'web'), whereCursor: whereCursor, video: native
+                editable: webView.editable, pct: webView.pct, ask: webView.ask, w: webView.w, h: webView.h, mouse: !!webView.mouse && !pointer, cx: webView.cx, cy: webView.cy, fs: !!webView.fs, stretch: !!webView.stretch, wide: !!webView.wide, away: webView.away || '', film: webView.film || null, fsBox: webView.fsBox, fsFull: !!webView.fsFull, app: webView.app || '', appName: webView.appName || '', droid: !!webView.droid, dnote: webView.dnote || '', where: !!(whereOpen && whereMode === 'web'), whereCursor: whereCursor, video: native
             };
             var webBuilt;
-            useTheme(webView.app ? 'store' : 'browser');
+            useTheme(webView.droid ? 'android' : (webView.app ? 'store' : 'browser'));
             sendMirror(!!(webView.live && native), webView.ring || WEB_FILE);
             webBuilt = buildWebFrame(screen.w || 1920, screen.h || 720, webInfo);
             webHits = webBuilt.layout.webHits;
@@ -6691,7 +6869,7 @@ function createMenuSurface(opts) {
         setWeb: function (info) {
             var next = info && info.on ? info : null;
             var key = next ? [next.connected ? 1 : 0, next.engine, next.err, next.url, next.title, next.loading ? 1 : 0, next.back ? 1 : 0, next.fwd ? 1 : 0,
-                next.live ? 1 : 0, next.zoom, next.editable ? 1 : 0, next.pct, next.ring, next.ask || '', next.w | 0, next.h | 0, next.mouse ? 1 : 0, Math.round(next.cx || 0), Math.round(next.cy || 0), next.fs ? 1 : 0, next.stretch ? 1 : 0, next.wide ? 1 : 0, next.away || '', next.fsFull ? 1 : 0, next.film ? [next.film.loading ? 1 : 0, next.film.paused ? 1 : 0, next.film.pos, next.film.dur, next.film.q, next.film.fill ? 1 : 0, next.film.seek ? 1 : 0].join(',') : '', next.app || '', next.appName || '', next.held ? 1 : 0, next.fsBox ? [next.fsBox.x, next.fsBox.y, next.fsBox.w, next.fsBox.h].join(',') : ''].join('|') : '';
+                next.live ? 1 : 0, next.zoom, next.editable ? 1 : 0, next.pct, next.ring, next.ask || '', next.w | 0, next.h | 0, next.mouse ? 1 : 0, Math.round(next.cx || 0), Math.round(next.cy || 0), next.fs ? 1 : 0, next.stretch ? 1 : 0, next.wide ? 1 : 0, next.away || '', next.fsFull ? 1 : 0, next.film ? [next.film.loading ? 1 : 0, next.film.paused ? 1 : 0, next.film.pos, next.film.dur, next.film.q, next.film.fill ? 1 : 0, next.film.seek ? 1 : 0].join(',') : '', next.app || '', next.appName || '', next.droid ? 1 : 0, next.dnote || '', next.held ? 1 : 0, next.fsBox ? [next.fsBox.x, next.fsBox.y, next.fsBox.w, next.fsBox.h].join(',') : ''].join('|') : '';
             if (key === webKey && !!next === !!webView) {
                 return;
             }
@@ -6718,6 +6896,29 @@ function createMenuSurface(opts) {
         /** an app from Sklep: the whole part of the screen the app gets touches from */
         webAppPage: function () {
             return { x: CONTENT.x, y: CONTENT.y, w: CONTENT.w & ~3, h: (CONTENT.h - APP_NAV_H) & ~1 };
+        },
+        /** an Android phone's picture of w x h: where it sits on this screen */
+        webDroidBox: function (w, h) {
+            return droidFit(droidBox(), w, h);
+        },
+        /** the rows of the page that shows were changed by main.js (a list that fills while it is looked at) */
+        refreshScreen: function () {
+            var keep = items[selected] ? items[selected].name : '';
+            var ri;
+            if (edit) {
+                return;
+            }
+            items = cloneScreen(screenName);
+            if (selected >= items.length) {
+                selected = Math.max(0, items.length - 1);
+            }
+            for (ri = 0; keep && ri < items.length; ri += 1) {
+                if (items[ri].name === keep) {
+                    selected = ri;
+                    break;
+                }
+            }
+            paintSoon();
         },
         /** a page with the bar hidden: the whole part of the screen the app gets touches from */
         webWidePage: function () {
@@ -6962,6 +7163,10 @@ module.exports = {
     ITEMS: ITEMS,
     ROOT_ITEMS: ROOT_ITEMS,
     MEDIA_ITEMS: MEDIA_ITEMS,
+    MOBILE_ITEMS: MOBILE_ITEMS,
+    ANDROID_ITEMS: ANDROID_ITEMS,
+    ANDROID_SET_ITEMS: ANDROID_SET_ITEMS,
+    droidFit: droidFit,
     SYSTEM_ITEMS: SYSTEM_ITEMS,
     STORE_ITEMS: STORE_ITEMS,
     DEMO_APP: DEMO_APP,

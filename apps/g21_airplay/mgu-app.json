@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "g21_airplay",
-  "version": "0.2.25",
+  "version": "0.2.26",
   "tree": "package",
   "internet": true,
   "modules": [
@@ -33,6 +33,7 @@
     "src/youtube_client.js",
     "src/youtube_file.js",
     "src/browser_client.js",
+    "src/android_client.js",
     "src/input_client.js",
     "src/config_store.js",
     "src/config_panel.js",

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.2.26
+
+- Nowa zakładka na stronie głównej: „Urządzenia mobilne" (właściciel, 2026-11-29: „w menu głównym dodaj zakładkę Urządzenia mobilne i tam ma być to i airplay"). W środku dwa kafelki: AirPlay (bez zmian, tylko przeniesiony; jego „Wstecz" wraca tutaj) i Android.
+- Android: ekran telefonu w trybie debugowania adb na ekranie auta, przez scrcpy (właściciel, 2026-11-29: adb i scrcpy na MGU, wykrywanie telefonu po Wi-Fi lub USB, „ważne aby scrcpy działało w pełni i nasz kursor myszy mógł obsługiwać urządzenie"). Robi to nowe narzędzie `g21-android` 0.1.0, które Store instaluje razem z aplikacją.
+- Łączenie: „Szukaj urządzeń" (Wi-Fi: telefon-hotspot, sąsiedzi w sieci, port 5555 i usługi debugowania bezprzewodowego; USB: lista z jądra), „Dodaj ręcznie" (adres:port), „Paruj kodem" (Android 11+: adres parowania i 6 cyfr z telefonu). Telefon, który raz się połączył, jest zapisany i przy następnym szukaniu łączy się sam; „Ustawienia > Usuń" go zapomina.
+- Widok telefonu: obraz w kształcie telefonu na środku części ekranu aplikacji (pion albo poziom, po obróceniu sam się układa), pod nim pasek: Wstecz, Home, Ostatnie aplikacje, głośność, powiadomienia, obrót, zasilanie, klawiatura THEiPlay (wpisuje tekst w telefonie, także polskie znaki – przez schowek telefonu), wyjście i „Ekrany" (zegary / HUD jak dla strony).
+- Kursor (touchpad na pokrętle) i palec na ekranie auta to palec na ekranie telefonu: kliknięcie, przeciąganie; dwa palce albo obrót pokrętła przewijają; pokrętło w lewo to „Wstecz" telefonu.
+- Dźwięk telefonu w głośnikach auta przez G21 Audio (Android 11+; można wyłączyć). Ustawienia: rozdzielczość (800–1600 px), klatki (20/30/60), jakość (2/4/8 Mb/s), wygaszenie ekranu telefonu, tryb „osobny ekran w kształcie ekranu auta" (próba).
+- Skąd części: adb to program Google – nie ma go w plikach narzędzia; auto pobiera go raz z adresu Google (około 10 MB) i przyjmuje tylko z sumą SHA-256 z manifestu. `scrcpy-server` 5.0.1 (Apache-2.0) jest w narzędziu, bez zmian; na telefonie nic się nie instaluje. Obraz dekoduje własny `g21-h264ring` (FFmpeg, LGPL) prosto do pliku wideo renderera.
+- Bezpieczeństwo: adb, szukanie w sieci i dekoder działają jako osobny, nieuprzywilejowany użytkownik; root tylko wybiera tego użytkownika, daje mu węzeł USB samego telefonu i trzyma gniazdo aplikacji. Szukanie dotyka wyłącznie sieci Wi-Fi/USB telefonu, nigdy sieci auta. Zapora auta nie jest zmieniana. Kod parowania nie trafia do logu.
+- `g21-browser` 0.1.67: log nowego narzędzia (`androidd.log`) jest wysyłany na serwer logów razem z pozostałymi.
+- Sprawdzone na stanowisku: prawdziwy adb Google (start serwera, klucze, łączenie), cała sesja na udawanym telefonie (wgranie scrcpy, obraz, dźwięk, dotyk, klawisze, obrót, rozłączenie), dekoder na wygenerowanym H.264 – obraz zgodny co do bajta. NIE sprawdzone: prawdziwy telefon i auto – w szczególności czy system MGU pokazuje telefon na USB (log `usb: …` to powie) i czy szukanie po Wi-Fi przechodzi przez zaporę auta (ręczne dodanie adresu jej nie potrzebuje).
+
 ## 0.2.25
 
 - Przeglądarka, pełny ekran, „Rozciągnij": film naprawdę na cały ekran (właściciel, auto, 2026-11-29: „wideo faktycznie rośnie, ale nie jest rozciągane na cały ekran i widać menu mgu w miejscu czarnych pasów").

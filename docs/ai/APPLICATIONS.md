@@ -48,6 +48,10 @@ Usługa `g21-airplay-open.service` (`Restart=always`, `SupplementaryGroups=video
 
 Binaria: `uxplay.bin` (UxPlay 1.73.7 zmodyfikowany, Ubuntu 18.04), `avahi-daemon` 0.7, `g21-rdp`, `g21-present`, `g21-mice`, `g21-detach` (statyczny `setsid`), `g21-bind-wlan.so` (LD_PRELOAD: bind na IP wlan0), `gst-launch-1.0`, `run-elf`. Źródła C własne są obok binariów. — VERIFIED.
 
+## Narzędzie `g21-android` 0.1.0 (GPL-3.0-or-later)
+
+Ekran telefonu z Androidem (tryb debugowania adb) dla „Urządzenia mobilne > Android” (THEiPlay 0.2.26): adb Google pobierany przez auto z `dl.google.com` i sprawdzany sumą z `adb/manifest.json`, `scrcpy-server` 5.0.1 (Apache-2.0), demon `g21-androidd.js` na `jap-node22`, dekoder `g21-h264ring` (FFmpeg, LGPL) piszący `/dev/shm/mgu-video-g21android`. Wi-Fi albo USB. Wymaga `mgu-deploy` 0.7.0, `jap-node22` 22.23.4, `mgu-render` 0.6.11 i sieci (uid z `state/internet-uids`). UNVERIFIED na aucie i z prawdziwym telefonem; na stanowisku przechodzi `tools/test_android.js` i uruchamia prawdziwy adb. Szczegóły: `docs/android-scrcpy.md`.
+
 ## Narzędzie `g21-browser` 0.1.0 (GPL-3.0-or-later)
 
 Silnik przeglądarki dla pozycji „Przeglądarka” (THEiPlay 0.1.136): Google `chrome-headless-shell` pobierany przez auto z serwera Google i sprawdzany sumami z `engine/manifest.json`, demon `g21-browserd.js` na `jap-node22`, obraz strony w `/dev/shm/mgu-video-g21browser`. Wymaga `mgu-deploy` 0.7.0, `jap-node22` 22.23.4, `mgu-render` 0.6.11 i internetu (uid z `state/internet-uids`). UNVERIFIED na aucie. Szczegóły: `docs/ai/BROWSER_PLAN.md`.

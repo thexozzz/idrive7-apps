@@ -25,3 +25,13 @@ native/g21-audio/*.service text eol=lf
 native/g21-audio/*.json text eol=lf
 native/g21-audio/*.md text eol=lf
 native/g21-browser/fonts/*.ttf binary
+native/g21-android/g21-h264ring binary
+native/g21-android/scrcpy-server binary
+native/g21-android/*.js text eol=lf
+native/g21-android/*.sh text eol=lf
+native/g21-android/*.c text eol=lf
+native/g21-android/*.service text eol=lf
+native/g21-android/*.json text eol=lf
+native/g21-android/adb/*.json text eol=lf
+native/g21-android/*.md text eol=lf
+native/g21-android/LICENSE* text eol=lf

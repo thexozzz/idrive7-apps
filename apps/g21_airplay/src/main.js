@@ -12,6 +12,7 @@ var mirrorVideo = require('./mirror_video.js');
 var youtubeFile = require('./youtube_file.js');
 var youtubeClient = require('./youtube_client.js');
 var browserClient = require('./browser_client.js');
+var androidClient = require('./android_client.js');
 var inputClient = require('./input_client.js');
 var frameFit = require('./frame_fit.js');
 var videoRouter = require('./video_router.js');
@@ -420,7 +421,7 @@ function AirPlayApp() {
     });
     this._menu = menuDraw.createMenuSurface({
         note: noteStart,
-        version: (this._packageJson && this._packageJson.version) || '0.2.25',
+        version: (this._packageJson && this._packageJson.version) || '0.2.26',
         choose: function (name) {
             self._onMenuChoice(name);
         },
@@ -485,6 +486,8 @@ function AirPlayApp() {
     this._ytFile = youtubeFile.createYoutubeFile();
     // Przeglądarka on the cluster and the HUD: the same reader on the browser's video file
     this._webFile = youtubeFile.createYoutubeFile(menuDraw.WEB_FILE, true);
+    // an Android phone's picture on the cluster and the HUD: the same reader on the Android tool's video file
+    this._droidFile = youtubeFile.createYoutubeFile('/dev/shm/mgu-video-g21android', true);
     // G21 Input: one switch for the whole app (the icon beside "Wyłącz aplikację"); the cursor only in apps with mouse: yes
     this._mouseOn = this._desk.mouse ? this._desk.mouse() : true;
     this._appFront = true;
@@ -567,7 +570,7 @@ function AirPlayApp() {
         }
     });
     noteStart('constructed');
-    noteStart('version ' + ((this._packageJson && this._packageJson.version) || '0.2.25'));
+    noteStart('version ' + ((this._packageJson && this._packageJson.version) || '0.2.26'));
 }
 
 AirPlayApp.prototype._startedForeground = function () {
@@ -581,7 +584,7 @@ AirPlayApp.prototype._appInitialized = function () {
     noteStart('app-init');
     logger.info(
         'g21_airplay ' + this.getAppId() +
-        ' v' + ((this._packageJson && this._packageJson.version) || '0.2.25') +
+        ' v' + ((this._packageJson && this._packageJson.version) || '0.2.26') +
         ' starting'
     );
     this._writeAirplayAuth();
@@ -2372,7 +2375,12 @@ AirPlayApp.prototype._toggleAirplayPin = function () {
 
 AirPlayApp.prototype._onAirAction = function (name) {
     if (name === 'air-back') {
-        this._goRoot();
+        // (AirPlay is a tile of Urządzenia mobilne since 0.2.26)
+        this._chosen = 'airplay';
+        if (this._menu && typeof this._menu.setScreen === 'function') {
+            this._menu.setScreen('mobile');
+        }
+        this._sync();
         return;
     }
     if (name === 'air-toggle') {
@@ -2951,6 +2959,9 @@ AirPlayApp.prototype._onMenuChoice = function (name) {
     if (this._webHeld && typeof this._heldCheck === 'function') {
         this._heldCheck();
     }
+    if (this._droid && typeof this._droidCheck === 'function') {
+        this._droidCheck();
+    }
 };
 
 AirPlayApp.prototype._onMenuChoice2 = function (name) {
@@ -2974,6 +2985,9 @@ AirPlayApp.prototype._onMenuChoice2 = function (name) {
         }
         noteStart('[G21-INPUT] mouse ' + (this._mouseOn ? 'enabled' : 'disabled') + ' by the menu icon');
         this._syncMouse('switch');
+        return;
+    }
+    if (this._onDroidChoice(name)) {
         return;
     }
     if (this._onAppsChoice(name)) {
@@ -5370,6 +5384,10 @@ AirPlayApp.prototype._webClient = function () {
         this._web = browserClient.createBrowserClient({
             note: noteStart,
             onState: function (state) {
+                // (while an Android phone has the view, the browser's own news are not the view's)
+                if (self._droidOn) {
+                    return;
+                }
                 self._onWebState(state);
             },
             onEdit: function (ev) {
@@ -5478,6 +5496,11 @@ AirPlayApp.prototype._closeBrowser = function () {
     if (this._web) {
         this._web.leave();
     }
+    if (this._droidOn) {
+        this._droidOn = false;
+        this._droidLive = false;
+        noteStart('droid-close');
+    }
     if (this._menu && typeof this._menu.setWeb === 'function') {
         this._menu.setWeb(null);
     }
@@ -5539,6 +5562,8 @@ AirPlayApp.prototype._paintWeb = function () {
         fsFull: !!this._webFsFull,
         app: this._webApp || '',
         appName: this._webApp ? this._storeAppName(this._webApp) : '',
+        droid: !!this._droidOn,
+        dnote: this._droidOn && s.droid ? (s.droid.busy || s.droid.note || '') : '',
         held: !!this._webHeld
     });
 };
@@ -5547,6 +5572,9 @@ AirPlayApp.prototype._paintWeb = function () {
 AirPlayApp.prototype._storeAppName = function (id) {
     var list = this._storeApps || [];
     var i;
+    if (id === 'android') {
+        return (this._droid && this._droid.state().title) || 'Android';
+    }
     for (i = 0; i < list.length; i += 1) {
         if (list[i] && list[i].id === id) {
             return String(list[i].name || '');
@@ -5762,7 +5790,7 @@ AirPlayApp.prototype._takeWeb = function () {
         this._dropWebFaces();
         return;
     }
-    frame = this._webFile.pull(false);
+    frame = (this._droidOn && this._droidFile ? this._droidFile : this._webFile).pull(false);
     if (frame === null) {
         // (the reader keeps one buffer: after a failed read it may hold half a page, so it is not placed again)
         this._webFrame = null;
@@ -5909,6 +5937,9 @@ AirPlayApp.prototype._onServices = function (ev) {
 
 // ---- Sklep: apps imported from git -----------------------------------------------------------
 AirPlayApp.prototype._storeMouse = function (id) {
+    if (id === 'android') {
+        return 'yes';   // the cursor's click is a finger on the phone's screen
+    }
     var hit = (this._storeApps || []).filter(function (a) { return a.id === id; })[0];
     return hit && hit.mouse === 'yes' ? 'yes' : 'no';
 };
@@ -6580,6 +6611,395 @@ AirPlayApp.prototype._onWebChoice = function (name) {
     return true;
 };
 
+// ---- Urządzenia mobilne > Android -------------------------------------------------------------
+// A phone in adb debugging mode, shown with scrcpy by the tool g21-android (android_client.js). The list of
+// phones is a menu page; a chosen phone's picture has the view an app from Sklep has (the picture, the cursor,
+// a bar under it), with this client where a page has the browser's.
+/*
+ * While a phone is shown, "_web" is the Android client: everything the view does with a page (the cursor's
+ * moves and clicks, a finger's touch, the wheel, the keyboard's text, Back) goes to the phone by the same
+ * calls. At every other time it is the browser's client, as it always was.
+ */
+Object.defineProperty(AirPlayApp.prototype, '_web', {
+    configurable: true,
+    get: function () {
+        return this._droidOn && this._droid ? this._droid : (this._browser || null);
+    },
+    set: function (client) {
+        this._browser = client;
+    }
+});
+
+AirPlayApp.prototype._droidClient = function () {
+    var self = this;
+    if (!this._droid) {
+        this._droid = androidClient.createAndroidClient({
+            note: noteStart,
+            onState: function (state) {
+                self._onDroidState(state);
+            }
+        });
+    }
+    return this._droid;
+};
+
+AirPlayApp.prototype._droidState = function () {
+    return this._droid ? this._droid.state() : androidClient.blank();
+};
+
+var DROID_VIA = { usb: 'USB', wifi: 'Wi-Fi' };
+// a phone's tile: a few words that fit it (the line at the foot of the page has room for more: _droidLine)
+function droidHint(d) {
+    var via = DROID_VIA[d.via] || 'Wi-Fi';
+    if (d.state === 'online') {
+        return via + ' · gotowy';
+    }
+    if (d.state === 'unauthorized') {
+        return 'potwierdź na telefonie';
+    }
+    if (d.state === 'noperm') {
+        return 'USB: brak dostępu';
+    }
+    if (d.state === 'pairable') {
+        return 'czeka na kod';
+    }
+    if (d.state === 'found') {
+        return via + ' · znaleziony';
+    }
+    if (d.state === 'saved') {
+        return 'zapisany · ' + via;
+    }
+    return via + ' · niedostępny';
+}
+
+// the search tile of Android: what the tool is doing, in a few words
+AirPlayApp.prototype._droidStatus = function () {
+    var s = this._droidState();
+    var d = s.droid;
+    if (!s.connected) {
+        return this._droidAskAt && Date.now() - this._droidAskAt > 3000 ? 'brak narzędzia' : 'łączę…';
+    }
+    if (d.adb === 'downloading') {
+        return 'pobieram adb: ' + (d.pct | 0) + '%';
+    }
+    if (d.adb === 'starting') {
+        return 'uruchamiam adb…';
+    }
+    if (d.adb === 'failed') {
+        return 'adb nie działa';
+    }
+    if (d.scan) {
+        return 'szukam…';
+    }
+    return d.devices.length ? 'urządzenia: ' + d.devices.length : 'nic nie znaleziono';
+};
+
+// the line at the foot of Android's page: the whole sentence (what the tool last said, or what to do)
+AirPlayApp.prototype._droidLine = function () {
+    var s = this._droidState();
+    var d = s.droid;
+    if (!s.connected) {
+        return this._droidAskAt && Date.now() - this._droidAskAt > 3000 ? 'Brak narzędzia Android: zainstaluj je w MGU Store' : '';
+    }
+    if (d.adb === 'downloading') {
+        return 'Pobieram adb z Google (jednorazowo, około 10 MB)';
+    }
+    if (d.adb === 'failed') {
+        return d.adbErr || 'adb nie wystartował';
+    }
+    if (d.busy) {
+        return d.busy;
+    }
+    if (d.note) {
+        return d.note;
+    }
+    if (!d.devices.length && !d.scan && d.adb === 'ready') {
+        return 'Telefon: debugowanie USB włączone, ta sama sieć Wi-Fi co auto albo kabel USB';
+    }
+    return '';
+};
+
+var DROID_SET = {
+    size: { item: 'dset-size', values: [800, 1024, 1280, 1600], hint: function (v) { return v + ' px'; } },
+    fps: { item: 'dset-fps', values: [20, 30, 60], hint: function (v) { return String(v); } },
+    rate: { item: 'dset-rate', values: [2, 4, 8], hint: function (v) { return v + ' Mb/s'; } },
+    audio: { item: 'dset-audio', values: ['on', 'off'], hint: function (v) { return v === 'on' ? 'głośniki auta' : 'gra telefon'; } },
+    mode: { item: 'dset-mode', values: ['mirror', 'display'], hint: function (v) { return v === 'display' ? 'osobny ekran (próba)' : 'ekran telefonu'; } },
+    screen: { item: 'dset-screen', values: ['on', 'off'], hint: function (v) { return v === 'off' ? 'wygaszony' : 'włączony'; } }
+};
+
+// the phones as rows of Android (after "Szukaj urządzeń"), the settings' values, and "Usuń" rows in the settings
+AirPlayApp.prototype._syncDroidMenu = function () {
+    var self = this;
+    var s = this._droidState();
+    var devs = s.droid.devices || [];
+    var rows = menuDraw.ANDROID_ITEMS;
+    var setRows = menuDraw.ANDROID_SET_ITEMS;
+    var fixed = rows.filter(function (i) { return i.name.indexOf('droid-dev-') !== 0; });
+    var fixedSet = setRows.filter(function (i) { return i.name.indexOf('droid-rm-') !== 0; });
+    var screen = this._menuScreen();
+    this._droidList = devs;
+    rows.length = 0;
+    fixed.forEach(function (i) {
+        if (i.name === 'droid-scan') {
+            i.hint = self._droidStatus();
+        }
+        rows.push(i);
+        if (i.name === 'droid-scan') {
+            devs.forEach(function (d, at) {
+                rows.push({ name: 'droid-dev-' + at, title: d.name, hint: droidHint(d), icon: 'desktop' });
+            });
+        }
+    });
+    setRows.length = 0;
+    fixedSet.forEach(function (i) {
+        Object.keys(DROID_SET).forEach(function (k) {
+            if (DROID_SET[k].item === i.name) {
+                i.hint = s.connected && s.droid.set && s.droid.set[k] ? DROID_SET[k].hint(s.droid.set[k]) : '—';
+            }
+        });
+        if (i.name === 'dset-back') {
+            devs.forEach(function (d, at) {
+                if (d.saved) {
+                    setRows.push({ name: 'droid-rm-' + at, title: 'Usuń: ' + d.name, hint: self._droidRm === d.key && Date.now() - self._droidRmAt < 4000 ? 'jeszcze raz: usuń' : 'zapomnij urządzenie', icon: 'stop' });
+                }
+            });
+        }
+        setRows.push(i);
+    });
+    if ((screen === 'android' || screen === 'android-set') && this._menu && typeof this._menu.refreshScreen === 'function') {
+        this._menu.refreshScreen();
+        if (typeof this._menu.setStatus === 'function') {
+            this._menu.setStatus(this._droidLine());
+        }
+    }
+};
+
+AirPlayApp.prototype._onDroidState = function (state) {
+    this._syncDroidMenu();
+    if (!this._droidOn) {
+        return;
+    }
+    if (state.live) {
+        this._droidLive = true;
+    }
+    // The picture ended by itself (the phone went away, it never answered): back to the list, whose first row
+    // says why. A phone that failed with a word of its own keeps the view, which shows that word.
+    if (state.connected && state.engine === 'off' && !state.droid.using && Date.now() - this._webOpenAt > 3000) {
+        noteStart('droid: the picture ended' + (state.droid.note ? ' (' + state.droid.note + ')' : ''));
+        this._closeBrowser();
+        return;
+    }
+    this._onWebState(state);
+};
+
+// a phone of the list is shown: the app view, with the Android client in the page's place
+AirPlayApp.prototype._openDroid = function (key) {
+    if (!this._menu || typeof this._menu.setWeb !== 'function') {
+        return;
+    }
+    if (this._webOn) {
+        this._closeBrowser();
+    }
+    // (the browser's engine, if it still lives in the background, leaves its processor to the phone's picture)
+    if (this._browser && typeof this._browser.stopNow === 'function') {
+        this._browser.stopNow();
+    }
+    this._droidClient();
+    this._droidOn = true;
+    this._droidLive = false;
+    this._webApp = 'android';
+    noteStart('droid-open ' + String(key).slice(0, 60));
+    this._openBrowser();
+    this._droid.use(key);
+};
+
+// the Android pages are left: the link to the tool closes (it stops adb a little later)
+AirPlayApp.prototype._droidCheck = function () {
+    var screen;
+    if (!this._droid || !this._droid.isOpen() || this._droidOn) {
+        return;
+    }
+    screen = this._menuScreen();
+    if (screen === 'android' || screen === 'android-set' || (this._menu && typeof this._menu.editing === 'function' && this._menu.editing())) {
+        return;
+    }
+    noteStart('droid: the Android pages are left');
+    this._droid.close();
+};
+
+// "host:port", "host port" or a host alone (then the port of "adb tcpip": 5555)
+function droidAddr(text, port) {
+    var m = /^\s*([A-Za-z0-9.-]+)(?:[:\s]+(\d{1,5}))?\s*$/.exec(String(text == null ? '' : text));
+    if (!m) {
+        return null;
+    }
+    return { host: m[1], port: Number(m[2] || port || 5555) };
+}
+
+AirPlayApp.prototype._droidAskCode = function (host, port) {
+    var self = this;
+    setTimeout(function () {
+        if (!self._menu || typeof self._menu.startEdit !== 'function') {
+            return;
+        }
+        self._menu.startEdit({
+            mode: 'url',
+            field: 'droid-code',
+            title: 'Kod parowania (6 cyfr)',
+            value: '',
+            onDone: function (value) {
+                var code = String(value == null ? '' : value).replace(/\D/g, '');
+                if (code.length === 6 && self._droid) {
+                    noteStart('droid-pair ' + host + ':' + port);
+                    self._droid.send({ op: 'pair', host: host, port: port, code: code });
+                }
+            }
+        });
+    }, 60);
+};
+
+AirPlayApp.prototype._onDroidChoice = function (name) {
+    var self = this;
+    var m = this._menu;
+    var s;
+    var dev;
+    var k;
+    var at;
+    var go = function (screen) {
+        if (m && typeof m.setScreen === 'function') {
+            m.setScreen(screen);
+        }
+    };
+    if (name === 'mobile') {
+        go('mobile');
+        return true;
+    }
+    if (name === 'mobile-back') {
+        go('root');
+        return true;
+    }
+    if (name === 'android') {
+        this._droidAskAt = Date.now();
+        this._droidClient().look();
+        go('android');
+        this._syncDroidMenu();
+        // (no daemon after 3 s: the first row says the tool is missing)
+        setTimeout(function () {
+            self._syncDroidMenu();
+        }, 3100);
+        return true;
+    }
+    if (name === 'droid-back') {
+        go('mobile');
+        return true;
+    }
+    if (name === 'droid-settings') {
+        this._syncDroidMenu();
+        go('android-set');
+        return true;
+    }
+    if (name === 'dset-back') {
+        go('android');
+        this._syncDroidMenu();
+        return true;
+    }
+    if (String(name).indexOf('droid-') !== 0 && String(name).indexOf('dset-') !== 0 && String(name).indexOf('web-droid-') !== 0) {
+        return false;
+    }
+    s = this._droidState();
+    if (name.indexOf('web-droid-') === 0) {
+        // the bar under a phone's picture: its keys
+        if (this._droidOn && this._droid) {
+            this._droid.send({ op: 'droid', a: name.slice(10) });
+        }
+        return true;
+    }
+    if (!this._droid) {
+        return true;
+    }
+    if (name === 'droid-scan') {
+        this._droidClient().look();
+        this._droid.send({ op: 'scan' });
+        return true;
+    }
+    if (name === 'droid-add' && m && typeof m.startEdit === 'function') {
+        m.startEdit({
+            mode: 'url',
+            field: 'droid-addr',
+            title: 'Adres telefonu (adres:port)',
+            value: '',
+            onDone: function (value) {
+                var a = droidAddr(value, 5555);
+                if (a && self._droid) {
+                    noteStart('droid-add ' + a.host + ':' + a.port);
+                    self._droid.send({ op: 'add', host: a.host, port: a.port });
+                }
+            }
+        });
+        return true;
+    }
+    if (name === 'droid-pair' && m && typeof m.startEdit === 'function') {
+        // the phone shows an address and a code under "Sparuj urządzenie za pomocą kodu parowania"
+        dev = (s.droid.devices || []).filter(function (d) { return d.state === 'pairable'; })[0];
+        m.startEdit({
+            mode: 'url',
+            field: 'droid-pair-addr',
+            title: 'Adres parowania z telefonu (adres:port)',
+            value: dev ? dev.addr : '',
+            onDone: function (value) {
+                var a = droidAddr(value, 0);
+                if (a && a.port) {
+                    self._droidAskCode(a.host, a.port);
+                }
+            }
+        });
+        return true;
+    }
+    if (name.indexOf('dset-') === 0) {
+        for (k in DROID_SET) {
+            if (DROID_SET[k].item === name && s.connected) {
+                at = DROID_SET[k].values.indexOf(s.droid.set ? s.droid.set[k] : null);
+                this._droid.send({ op: 'set', key: k, value: DROID_SET[k].values[(at + 1) % DROID_SET[k].values.length] });
+            }
+        }
+        return true;
+    }
+    if (name.indexOf('droid-rm-') === 0) {
+        // the first choice asks, the second within 4 s forgets the phone
+        dev = (this._droidList || [])[Number(name.slice(9))];
+        if (!dev) {
+            return true;
+        }
+        if (this._droidRm === dev.key && Date.now() - this._droidRmAt < 4000) {
+            this._droidRm = '';
+            noteStart('droid-forget');
+            this._droid.send({ op: 'forget', key: dev.key });
+        } else {
+            this._droidRm = dev.key;
+            this._droidRmAt = Date.now();
+            this._syncDroidMenu();
+        }
+        return true;
+    }
+    if (name.indexOf('droid-dev-') === 0) {
+        dev = (this._droidList || [])[Number(name.slice(10))];
+        if (!dev) {
+            return true;
+        }
+        if (dev.state === 'pairable') {
+            at = droidAddr(dev.addr, 0);
+            if (at && at.port) {
+                this._droidAskCode(at.host, at.port);
+            }
+            return true;
+        }
+        this._openDroid(dev.key);
+        return true;
+    }
+    return true;
+};
+
 // ---- G21 Input: the controller's touchpad as a mouse ----------------------------------------
 // Apps started from "Aplikacje" say whether they take the mouse (mouse: 'yes'); nothing else gets a cursor.
 /*
@@ -6945,6 +7365,9 @@ AirPlayApp.prototype._mouseMove = function (dx, dy) {
 AirPlayApp.prototype._mouseBox = function () {
     var s = this._web ? this._web.state() : null;
     var b = s && s.fs ? this._webFsBox() : this._webPageBox();
+    if (this._droidOn && s && s.w > 0 && s.h > 0 && this._menu && typeof this._menu.webDroidBox === 'function') {
+        return this._menu.webDroidBox(s.w, s.h);
+    }
     // The picture is drawn at its own size from the area's top left corner, and at some zooms it is a few pixels
     // smaller than the area. The cursor's place in the page is counted from the picture, not from the area: it
     // used to be stretched over the area and pointed up to 20 px beside what it showed.
@@ -7015,6 +7438,12 @@ AirPlayApp.prototype._mouseTap = function () {
 };
 
 AirPlayApp.prototype._webTouch = function (phase, x, y) {
+    var ds = this._droidOn && this._droid ? this._droid.state() : null;
+    var db = ds && ds.w > 0 && ds.h > 0 && this._menu && typeof this._menu.webDroidBox === 'function' ? this._menu.webDroidBox(ds.w, ds.h) : null;
+    if (db) {
+        x = x * ds.w / db.w;
+        y = y * ds.h / db.h;
+    }
     if (this._webOn && this._web) {
         this._web.send({ op: 'touch', p: phase, x: Math.round(x), y: Math.round(y) });
     }
@@ -7077,6 +7506,10 @@ AirPlayApp.prototype._exitApp = function () {
     }
     try {
         // Przeglądarka: the daemon stops the engine now (not after its idle wait)
+        if (this._droid) {
+            this._droid.shutdown();
+        }
+        this._droidOn = false;
         if (this._web) {
             this._web.shutdown();
         }
@@ -7177,6 +7610,10 @@ AirPlayApp.prototype._handleShutdown = function () {
     if (this._panel) {
         this._panel.stop();
     }
+    if (this._droid) {
+        this._droid.shutdown();
+    }
+    this._droidOn = false;
     if (this._web) {
         this._web.shutdown();
     }

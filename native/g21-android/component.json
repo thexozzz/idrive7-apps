@@ -1,0 +1,57 @@
+{
+  "id": "g21-android",
+  "kind": "tool",
+  "version": "0.1.0",
+  "license": "GPL-3.0-or-later",
+  "title": "Android (adb + scrcpy)",
+  "description": "Ekran telefonu z Androidem dla THEiPlay: adb (pobierany z Google przy pierwszym użyciu) i scrcpy-server, przez Wi-Fi albo USB. Sterowanie przez /run/g21-android/ctl.sock.",
+  "requires": {
+    "mgu-deploy": "0.7.0",
+    "jap-node22": "22.23.4",
+    "mgu-render": "0.6.11"
+  },
+  "uninstallable": true,
+  "internet": true,
+  "uids": "state/internet-uids",
+  "mguHmi": [
+    "ID7"
+  ],
+  "files": [
+    { "path": "LICENSE", "mode": "0644" },
+    { "path": "LICENSE.scrcpy", "mode": "0644" },
+    { "path": "NOTICE.md", "mode": "0644" },
+    { "path": "adb/manifest.json", "mode": "0644" },
+    { "path": "check.sh", "mode": "0755" },
+    { "path": "g21-adb.js", "mode": "0644" },
+    { "path": "g21-androidd.js", "mode": "0644" },
+    { "path": "g21-h264ring", "mode": "0755" },
+    { "path": "g21-scan.js", "mode": "0644" },
+    { "path": "g21-scrcpy.js", "mode": "0644" },
+    { "path": "scrcpy-server", "mode": "0644" }
+  ],
+  "check": [
+    "check.sh"
+  ],
+  "units": [
+    {
+      "name": "g21-android.service",
+      "from": "g21-android.service"
+    }
+  ],
+  "enable": [
+    {
+      "unit": "g21-android.service",
+      "target": "multi-user.target"
+    }
+  ],
+  "crashNames": [
+    "adb",
+    "g21-h264ring"
+  ],
+  "recmgr": [
+    "g21-android"
+  ],
+  "restart": [
+    "g21-android.service"
+  ]
+}

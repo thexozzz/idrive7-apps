@@ -12,8 +12,13 @@ assert.ok(built.layout);
 assert.ok(built.layout.bubbles.length <= menu.ROOT_ITEMS.length);
 assert.strictEqual(built.layout.count, menu.ROOT_ITEMS.length);
 // The home screen (0.1.214): the modules themselves, one card each, then Ustawienia.
-assert.deepStrictEqual(menu.ROOT_ITEMS.map(function (i) { return i.name; }), ['youtube', 'airplay', 'browser', 'apps', 'system']);
-assert.deepStrictEqual(menu.ROOT_ITEMS.map(function (i) { return i.title; }), ['YouTube', 'AirPlay', 'Przeglądarka', 'Aplikacje', 'Ustawienia']);
+assert.deepStrictEqual(menu.ROOT_ITEMS.map(function (i) { return i.name; }), ['youtube', 'mobile', 'browser', 'apps', 'system']);
+assert.deepStrictEqual(menu.ROOT_ITEMS.map(function (i) { return i.title; }), ['YouTube', 'Urządzenia mobilne', 'Przeglądarka', 'Aplikacje', 'Ustawienia']);
+// Urządzenia mobilne (0.2.26): AirPlay and Android, each a tile; Android's page is a list main.js fills with phones
+assert.deepStrictEqual(menu.MOBILE_ITEMS.map(function (i) { return i.name; }), ['airplay', 'android', 'mobile-back']);
+assert.deepStrictEqual(menu.ANDROID_ITEMS.map(function (i) { return i.name; }), ['droid-scan', 'droid-add', 'droid-pair', 'droid-settings', 'droid-back']);
+assert.ok(menu.SCREENS.mobile === menu.MOBILE_ITEMS && menu.SCREENS.android === menu.ANDROID_ITEMS && menu.SCREENS['android-set'] === menu.ANDROID_SET_ITEMS);
+assert.ok(menu.buildFrame(menu.MOBILE_ITEMS, 0, 1920, 720).layout.bubbles.length === 3, 'three tiles');
 (function () {
     var lay = menu.buildFrame(menu.ROOT_ITEMS, 0, 1920, 720).layout;
     assert.ok(lay.bubbles.length === 5 && lay.bubbles.every(function (b) { return b.module && b.y === lay.bubbles[0].y && b.w >= 300 && b.h >= 300; }), 'five module cards in one row');

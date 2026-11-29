@@ -25,6 +25,7 @@ const FILES = [
     { name: 'audiod.log', file: '/var/opt/g21-audio/log/audiod.log' },
     { name: 'browserd.log', file: '/var/opt/g21-browser/log/browserd.log' },
     { name: 'inputd.log', file: '/var/opt/g21-input/log/inputd.log' },
+    { name: 'androidd.log', file: '/var/opt/g21-android/log/androidd.log' },
     { name: 'app-start.log', file: '/tmp/g21-airplay-start.log' },
     { name: 'session-input.log', file: '/run/g21-session/input.log' }
 ];

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Unit]
+Description=g21-android: an Android phone on the screen for THEiPlay (adb + scrcpy, ctl socket for the app)
+RequiresMountsFor=/var/opt
+After=local-fs.target
+
+[Service]
+# root: picks the network uid for mgu-uplink, hands the phone's USB device node to it and owns the ctl socket.
+# The adb server, the Wi-Fi search and the picture decoder run as that unprivileged uid, never as root.
+User=root
+ExecStartPre=-/bin/sh -c 'mkdir -p /var/opt/g21-android/cache /var/opt/g21-android/log /var/opt/g21-android/state && chmod 0755 /var/opt/g21-android /var/opt/g21-android/cache /var/opt/g21-android/state'
+ExecStart=/var/opt/jap-node22/current/bin/node /var/opt/g21-android/current/g21-androidd.js
+# The app (group tm_oap_app) must traverse the dir; ctl.sock itself is 0660 root:tm_oap_app.
+RuntimeDirectory=g21-android
+RuntimeDirectoryMode=0755
+# The daemon starts idle (no adb server until the app opens "Android") and stays active,
+# so the deploy health check sees it active.
+Restart=on-failure
+RestartSec=3
+# SIGTERM ends the phone's picture and the adb server, then exits (4 s cap in g21-androidd.js).
+TimeoutStopSec=5
+# When memory is short the kernel takes this tool's processes first, not a BMW process.
+OOMScoreAdjust=900
+# As g21-browser: a picture decoded in software on a head unit that is busy all the time.
+Nice=-4
+LimitCORE=1
+
+[Install]
+WantedBy=multi-user.target

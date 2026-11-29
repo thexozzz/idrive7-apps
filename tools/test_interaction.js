@@ -75,14 +75,19 @@ server.listen(SOCK, async function () {
         assert.ok(!last().equals(away), 'the cursor over "Ekrany" is drawn (hover)');
         assert.deepStrictEqual(chosen, [], 'a hover chooses nothing');
         // the cursor: at most about 40 frames a second, however fast the pad reports
-        var f0 = frames.length, i;
+        // (counted against the time the loop really took: a 4 ms sleep is 4 ms only while something on the machine
+        // holds the system timer fine; otherwise the loop takes two or three times 0.6 s and more frames are right)
+        var f0 = frames.length, i, t0 = Date.now();
         for (i = 0; i < 120; i += 1) { surf.setPointer({ x: 400 + i * 3, y: 400 }); await sleep(4); }
         await sleep(60);
-        assert.ok(frames.length - f0 <= 36 && frames.length - f0 >= 6, 'cursor frames in about 0.6 s: ' + (frames.length - f0));
+        var took = (Date.now() - t0) / 1000;
+        assert.ok(frames.length - f0 <= Math.ceil(took * 45) + 6 && frames.length - f0 >= 6, 'cursor frames in ' + took.toFixed(2) + ' s: ' + (frames.length - f0));
         f0 = frames.length;
         for (i = 0; i < 20; i += 1) { surf.setPointer({ x: 760, y: 400 }); await sleep(4); }
         await sleep(60);
-        assert.ok(frames.length - f0 <= 1, 'a cursor that does not move draws nothing: ' + (frames.length - f0));
+        // (the surface sends its last frame again once a second, whatever happens: such a copy is not the cursor's doing)
+        var fresh = frames.slice(f0).filter(function (fr, k) { return !fr.equals(frames[f0 + k - 1]); }).length;
+        assert.ok(fresh <= 1, 'a cursor that does not move draws nothing: ' + fresh + ' new frame(s)');
         // the knob pressed after the cursor was moved: a click where the cursor is, not on the selected tile
         surf.setPointer({ x: lay.bubbles[0].x + 40, y: lay.bubbles[0].y + 40 }); await sleep(60);
         await push(); await sleep(60);
