@@ -67,6 +67,14 @@ try {
     assert.strictEqual(full.i420[0], 42, 'slot 1 read');
     assert.strictEqual(yf.pull(), false, 'same frame again: nothing new');
     assert.strictEqual(yf.pull(true).peek, true, 'a peek still says a film is on');
+    // a reader that keeps its buffer (a page of Przeglądarka): the same bytes, one buffer for every frame
+    var kf = youtubeFile.createYoutubeFile(file, true);
+    var k1 = kf.pull();
+    assert.ok(k1.i420.equals(full.i420), 'kept buffer: the same frame');
+    var again = Buffer.from(fs.readFileSync(file)); again.writeUInt32LE(again.readUInt32LE(16) + 1, 16); again.writeUInt32LE(0, 20); fs.writeFileSync(file, again);
+    var k2 = kf.pull();
+    assert.ok(k2 && k2.i420 === k1.i420 && k2.i420[0] === 0, 'kept buffer: the next frame in the same buffer');
+    assert.ok(yf.pull().i420 !== full.i420, 'the film reader still gets a buffer of its own each time');
 } finally {
     fs.unlinkSync(file);
 }

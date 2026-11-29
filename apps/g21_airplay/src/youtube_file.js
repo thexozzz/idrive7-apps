@@ -11,8 +11,13 @@ var fs = require('fs');
 var PATH = '/dev/shm/mgu-video-ridetube';
 var MAGIC = 0x4656474d;
 
-function createYoutubeFile(file) {
+/*
+ * keep: the frame is read into one buffer kept between reads, not into a new zeroed one each time (a page of
+ * Przeglądarka is 1.5 MB, up to 24 times a second). For a reader whose frame is used up before its next read.
+ */
+function createYoutubeFile(file, keep) {
     var where = file || PATH;
+    var kept = null;
     var seq = -1;
     var lastError = '';
 
@@ -61,8 +66,17 @@ function createYoutubeFile(file) {
                 return false;
             }
             fsz = (w * h * 3) / 2;
-            buf = Buffer.alloc(fsz);
+            if (keep) {
+                if (!kept || kept.length !== fsz) {
+                    kept = Buffer.allocUnsafe(fsz);
+                }
+                buf = kept;
+            } else {
+                buf = Buffer.alloc(fsz);
+            }
             if (fs.readSync(fd, buf, 0, fsz, 64 + slot * fsz) !== fsz) {
+                // (a kept buffer may now hold half a frame: the next read takes a whole one, whatever its number)
+                seq = -1;
                 return null;
             }
             seq = now;

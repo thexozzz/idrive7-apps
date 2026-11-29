@@ -420,7 +420,7 @@ function AirPlayApp() {
     });
     this._menu = menuDraw.createMenuSurface({
         note: noteStart,
-        version: (this._packageJson && this._packageJson.version) || '0.2.23',
+        version: (this._packageJson && this._packageJson.version) || '0.2.24',
         choose: function (name) {
             self._onMenuChoice(name);
         },
@@ -484,7 +484,7 @@ function AirPlayApp() {
     this._ytLive = false;
     this._ytFile = youtubeFile.createYoutubeFile();
     // Przeglądarka on the cluster and the HUD: the same reader on the browser's video file
-    this._webFile = youtubeFile.createYoutubeFile(menuDraw.WEB_FILE);
+    this._webFile = youtubeFile.createYoutubeFile(menuDraw.WEB_FILE, true);
     // G21 Input: one switch for the whole app (the icon beside "Wyłącz aplikację"); the cursor only in apps with mouse: yes
     this._mouseOn = this._desk.mouse ? this._desk.mouse() : true;
     this._appFront = true;
@@ -567,7 +567,7 @@ function AirPlayApp() {
         }
     });
     noteStart('constructed');
-    noteStart('version ' + ((this._packageJson && this._packageJson.version) || '0.2.23'));
+    noteStart('version ' + ((this._packageJson && this._packageJson.version) || '0.2.24'));
 }
 
 AirPlayApp.prototype._startedForeground = function () {
@@ -581,7 +581,7 @@ AirPlayApp.prototype._appInitialized = function () {
     noteStart('app-init');
     logger.info(
         'g21_airplay ' + this.getAppId() +
-        ' v' + ((this._packageJson && this._packageJson.version) || '0.2.23') +
+        ' v' + ((this._packageJson && this._packageJson.version) || '0.2.24') +
         ' starting'
     );
     this._writeAirplayAuth();
@@ -5764,11 +5764,14 @@ AirPlayApp.prototype._takeWeb = function () {
     }
     frame = this._webFile.pull(false);
     if (frame === null) {
+        // (the reader keeps one buffer: after a failed read it may hold half a page, so it is not placed again)
+        this._webFrame = null;
         this._dropWebFaces();
         return;
     }
     if (frame) {
         this._webFrame = frame;
+        this._webReadMs = Date.now() - now;
     }
     if (!this._webFrame) {
         return;
@@ -5796,15 +5799,18 @@ AirPlayApp.prototype._takeWeb = function () {
 /*
  * How often a page goes to the cluster and the HUD. It was 8 times a second, whatever it cost (owner, 2026-11-22:
  * raise it; a film on a page was 8 pictures a second there). Now every look of the timer may take one (24 a second),
- * but reading and scaling them is this process's own work on a unit that is 80 % busy with a film: it may have a
- * quarter of the time, so a page that costs 15 ms goes every 60 ms. The cost is the middle of the last ones; the
- * log gets a line every 15 s while pages go, so the car's log says what was reached.
+ * but reading and scaling them is this process's own work on a unit that is 80 % busy with a film: it may have
+ * half of the time, so a page that costs 30 ms goes every 60 ms. (It was a quarter. Car, 2026-11-29, 0.2.23: a
+ * page cost 23-95 ms on the clock and 2-5 went a second to the HUD, while this process used a quarter of one
+ * core; owner: the HUD is all right as it is, make it smoother.) The cost is the middle of the last ones; the
+ * log gets a line every 15 s while pages go, with how much of the cost was reading the page.
  */
 AirPlayApp.prototype._webPace = function (ms) {
     var now = Date.now();
     var gap;
     this._webCost = (typeof this._webCost === 'number') ? this._webCost * 0.8 + ms * 0.2 : ms;
-    gap = Math.round(this._webCost * 4);
+    gap = Math.round(this._webCost * 2);
+    this._webRead = (typeof this._webRead === 'number') ? this._webRead * 0.8 + (this._webReadMs || 0) * 0.2 : (this._webReadMs || 0);
     this._webGaugeGap = gap < 40 ? 40 : (gap > 250 ? 250 : gap);
     this._webPaceN = (this._webPaceN || 0) + 1;
     if (!this._webPaceAt) {
@@ -5812,7 +5818,7 @@ AirPlayApp.prototype._webPace = function (ms) {
         this._webPaceN = 0;
     } else if (now - this._webPaceAt >= 15000) {
         noteStart('web-pace ' + (this._webPaceN * 1000 / (now - this._webPaceAt)).toFixed(1) + ' pages a second on ' + this._webGaugeOuts +
-            ', ' + this._webCost.toFixed(1) + ' ms each, one every ' + this._webGaugeGap + ' ms at most');
+            ', ' + this._webCost.toFixed(1) + ' ms each (' + this._webRead.toFixed(1) + ' ms of it reading), one every ' + this._webGaugeGap + ' ms at most');
         this._webPaceAt = now;
         this._webPaceN = 0;
     }

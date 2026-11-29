@@ -109,6 +109,29 @@ assert.strictEqual(small.i420.length, 400 * 224 * 3 / 2);
     for (i = 0; i < 612 * 186; i += 1) { if (out.i420[i] > 60 && out.i420[i] < 120) { lit += 1; } }
     assert.ok(lit > 612 * 186 * 0.9, 'every pixel carries its share of the thin lines: ' + lit);
     assert.strictEqual(out.i420[612 * 186 + 5], 128, 'the colour is kept');
+    // the written-out shapes give the bytes of the plain loops (a picture with noise, the HUD's and the cluster's sizes)
+    var plain = function (s, so, pw, ph, o, oo, dw, dh, maxTaps) {
+        var nx = Math.max(1, Math.min(maxTaps, Math.round(pw / dw))), ny = Math.max(1, Math.min(maxTaps, Math.round(ph / dh)));
+        var r, c, a, b, sum, vx, vy;
+        for (r = 0; r < dh; r += 1) { for (c = 0; c < dw; c += 1) {
+            sum = (nx * ny) >> 1;
+            for (b = 0; b < ny; b += 1) { for (a = 0; a < nx; a += 1) {
+                vx = ((c + (a + 0.5) / nx) * pw / dw) | 0; vy = ((r + (b + 0.5) / ny) * ph / dh) | 0;
+                sum += s[so + Math.min(vy, ph - 1) * pw + Math.min(vx, pw - 1)];
+            } }
+            o[oo + r * dw + c] = (sum / (nx * ny)) | 0;
+        } }
+    };
+    var noise = Buffer.alloc(sw * sh * 3 / 2), seed = 7;
+    for (i = 0; i < noise.length; i += 1) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; noise[i] = (i % 97 === 0) ? 255 : (seed >> 16) & 255; }
+    [[512, 156], [512, 180], [612, 186], [1796, 548], [900, 274], [300, 92]].forEach(function (d) {
+        var got = fit.shrinkI420(noise, sw, sh, d[0], d[1]), want = Buffer.alloc(got.i420.length), uw = d[0] >> 1, uh = d[1] >> 1;
+        plain(noise, 0, sw, sh, want, 0, d[0], d[1], 3);
+        plain(noise, sw * sh, sw >> 1, sh >> 1, want, d[0] * d[1], uw, uh, 2);
+        plain(noise, sw * sh + (sw >> 1) * (sh >> 1), sw >> 1, sh >> 1, want, d[0] * d[1] + uw * uh, uw, uh, 2);
+        assert.ok(got.i420.equals(want), 'the same bytes as the plain loops at ' + d.join('x'));
+    });
+    for (i = 0; i <= 9 * 255 + 4; i += 1) { assert.strictEqual((i * 7282) >> 16, (i / 9) | 0); }
     var t0 = Date.now(); for (i = 0; i < 8; i += 1) { fit.shrinkI420(src, sw, sh, 612, 186); }
     console.log('ok a page averaged to the window: 8 pages 1796x548 -> 612x186 in ' + (Date.now() - t0) + ' ms');
 }());

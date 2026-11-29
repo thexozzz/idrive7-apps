@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.2.24
+
+- Strona Przeglądarki na zegarach i HUD: płynniej, tą samą drogą (właściciel, 2026-11-29: „na hudzie jest okej (…) nie trzeba zmieniać tego wszystkiego, tylko poprawić płynność aktualnego"). Auto, 0.2.23, 2026-11-29: na HUD szło 2–5 stron na sekundę, jedna kosztowała 23–95 ms zegara, a ekran centralny miał w tym czasie 25–30 klatek.
+- Pomniejszanie strony (uśrednianie 3 × 3 i 2 × 2) ma wypisane sumy zamiast pętli z licznikami. Te same bajty (test porównuje z prostymi pętlami na obrazie z szumem, w rozmiarach HUD i zegarów). Na komputerze: 1,19 ms → 0,37 ms na stronę 1796×548 → 512×156; w aucie niezmierzone.
+- Odczyt strony: jeden bufor trzymany między odczytami zamiast nowego, zerowanego 1,5 MB na każdą stronę. Tylko czytnik strony; czytnik filmu YouTube bez zmian.
+- Tempo: przygotowanie stron może zająć połowę czasu (było: ćwierć), czyli strona za 30 ms idzie co 60 ms. Proces aplikacji używał w aucie około ćwierci jednego rdzenia; teraz może używać więcej. Granice bez zmian: najwyżej 24 strony na sekundę, najmniej 4.
+- Do logu: wiersz `web-pace` mówi, ile z kosztu strony to sam odczyt (`… ms of it reading`) – z logu z 0.2.23 nie da się odczytać, czy drogi jest odczyt, pomniejszanie czy wysłanie.
+- Sprawdzone testami na stanowisku; w aucie jeszcze nie. Ile stron na sekundę wyjdzie w aucie – nie wiem.
+
 ## 0.2.23
 
 - Dwie poprawki wzięte z tygodnia zmian w MGU Store (`idrive-apps`, 2026-11-21 – 2026-11-29; właściciel: „Tak, wdróż obie").

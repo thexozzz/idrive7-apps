@@ -84,7 +84,7 @@ assert.ok(menu.buildWebFrame(1920, 720, Object.assign({}, live, { zoom: 1 })).la
     var mainSrc = fs.readFileSync(path.join(__dirname, '..', 'apps', 'g21_airplay', 'src', 'main.js'), 'utf8');
     assert.ok(menu.ROOT_ITEMS.some(function (i) { return i.name === 'browser'; }) && menu.APPS_ITEMS.every(function (i) { return i.name !== 'browser'; }), 'Przeglądarka is a module of the home screen');
     assert.ok(/self\._takeWeb\(\);/.test(mainSrc) && /_placeMirrorFaces\(this\._webFrame\.i420, this\._webFrame\.w, this\._webFrame\.h, outs, true\)/.test(mainSrc), 'the page goes to the cluster and HUD layers AirPlay and YouTube use');
-    assert.ok(/createYoutubeFile\(menuDraw\.WEB_FILE\)/.test(mainSrc) && menu.WEB_FILE === '/dev/shm/mgu-video-g21browser');
+    assert.ok(/createYoutubeFile\(menuDraw\.WEB_FILE, true\)/.test(mainSrc) && menu.WEB_FILE === '/dev/shm/mgu-video-g21browser');
     assert.ok(/op: 'policy', key: 'picture'/.test(mainSrc) && !/op: 'policy', key: 'sandbox', value: 'off'/.test(mainSrc), 'the menu sets rules through the daemon, never the sandbox off');
 }());
 
@@ -236,11 +236,13 @@ function glueApp() {
     g._onAppsChoice('web-pick-hud');
     g._webGaugeAt = 0; g._takeWeb();
     assert.deepStrictEqual(g.faces[1], [1332, 396, 'cluster,hud'], 'HUD switched on: the page goes there too');
-    // how often: every look of the timer while a page is cheap, a quarter of the time when it costs
+    // how often: every look of the timer while a page is cheap, half of the time when it costs
     g._webCost = undefined; g._webPace(2);
     assert.strictEqual(g._webGaugeGap, 40, 'a cheap page: 24 a second');
     g._webCost = undefined; g._webPace(15);
-    assert.strictEqual(g._webGaugeGap, 60, 'a page of 15 ms: one every 60 ms');
+    assert.strictEqual(g._webGaugeGap, 40, 'a page of 15 ms: still 24 a second');
+    g._webCost = undefined; g._webPace(30);
+    assert.strictEqual(g._webGaugeGap, 60, 'a page of 30 ms: one every 60 ms');
     g._webCost = undefined; g._webPace(500);
     assert.strictEqual(g._webGaugeGap, 250, 'never slower than 4 a second');
     g.ring = { i420: Buffer.alloc(6), w: 1332, h: 396 }; g._webGaugeAt = Date.now(); g._takeWeb();

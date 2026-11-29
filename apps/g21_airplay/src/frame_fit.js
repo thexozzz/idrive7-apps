@@ -333,6 +333,12 @@ function shrinkPlane(src, so, sw, sh, out, oo, dw, dh, maxTaps) {
     var sum;
     var base;
     var o;
+    var r0;
+    var r1;
+    var r2;
+    var a;
+    var b;
+    var c;
     for (col = 0; col < dw; col += 1) {
         for (i = 0; i < nx; i += 1) {
             v = ((col + (i + 0.5) / nx) * sw / dw) | 0;
@@ -345,6 +351,32 @@ function shrinkPlane(src, so, sw, sh, out, oo, dw, dh, maxTaps) {
             ys[j] = so + (v >= sh ? sh - 1 : v) * sw;
         }
         o = oo + row * dw;
+        /* The two shapes a page has (3 x 3 for the picture, 2 x 2 for its colour) written out: the same sums
+         * and the same bytes as the loops below, without their counting (car, 2026-11-29: a page for the HUD
+         * cost 23-95 ms and 2-5 of them went a second). (sum * 7282) >> 16 is sum / 9 for every sum here. */
+        if (nx === 3 && ny === 3) {
+            r0 = ys[0];
+            r1 = ys[1];
+            r2 = ys[2];
+            for (col = 0, base = 0; col < dw; col += 1, base += 3) {
+                a = xs[base];
+                b = xs[base + 1];
+                c = xs[base + 2];
+                out[o + col] = ((4 + src[r0 + a] + src[r0 + b] + src[r0 + c] + src[r1 + a] + src[r1 + b] + src[r1 + c] +
+                    src[r2 + a] + src[r2 + b] + src[r2 + c]) * 7282) >> 16;
+            }
+            continue;
+        }
+        if (nx === 2 && ny === 2) {
+            r0 = ys[0];
+            r1 = ys[1];
+            for (col = 0, base = 0; col < dw; col += 1, base += 2) {
+                a = xs[base];
+                b = xs[base + 1];
+                out[o + col] = (2 + src[r0 + a] + src[r0 + b] + src[r1 + a] + src[r1 + b]) >> 2;
+            }
+            continue;
+        }
         for (col = 0; col < dw; col += 1) {
             sum = half;
             base = col * nx;
@@ -362,7 +394,7 @@ function shrinkI420(i420, sw, sh, dw, dh) {
     var suvH = sh >> 1;
     var uvW = dw >> 1;
     var uvH = dh >> 1;
-    var out = Buffer.alloc(dw * dh + uvW * uvH * 2);
+    var out = Buffer.allocUnsafe(dw * dh + uvW * uvH * 2); // (every byte of it is written below)
     shrinkPlane(i420, 0, sw, sh, out, 0, dw, dh, 3);
     shrinkPlane(i420, sw * sh, suvW, suvH, out, dw * dh, uvW, uvH, 2);
     shrinkPlane(i420, sw * sh + suvW * suvH, suvW, suvH, out, dw * dh + uvW * uvH, uvW, uvH, 2);
