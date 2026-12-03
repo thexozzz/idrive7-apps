@@ -226,7 +226,7 @@ function createDesktopSettings(stored) {
         ? data.airDisplay
         : 'central';
     var airClusterTarget = data.airClusterTarget === 'panel' ? 'panel' : 'map';
-    var uiLang = data.uiLang === 'en' ? 'en' : 'pl';
+    var uiLang = data.uiLang === 'zh-CN' || data.uiLang === 'en' ? data.uiLang : 'pl';
     var uiRender = data.uiRender === 'software' ? 'software' : 'gpu';
     var airFit = data.airFit === 'cover' ? 'cover' : 'contain';
     var airClusterFps = data.airClusterFps | 0;
@@ -375,7 +375,7 @@ function createDesktopSettings(stored) {
         },
         uiLang: function () { return uiLang; },
         setUiLang: function (next) {
-            uiLang = next === 'en' ? 'en' : 'pl';
+            uiLang = next === 'zh-CN' || next === 'en' ? next : 'pl';
             return uiLang;
         },
         uiRender: function () { return uiRender; },
