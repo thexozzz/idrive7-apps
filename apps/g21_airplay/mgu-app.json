@@ -28,6 +28,7 @@
     "src/input_manager.js",
     "src/frame_sink.js",
     "src/qr.js",
+    "src/ui_zh_cn.js",
     "src/menu_draw.js",
     "src/knob_keyboard.js",
     "src/youtube_client.js",

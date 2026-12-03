@@ -463,8 +463,8 @@ function AirPlayApp() {
     if (this._ytTimer.unref) {
         this._ytTimer.unref();
     }
-    if (this._desk.uiLang && this._desk.uiLang() === 'en' && this._menu.setLang) {
-        this._menu.setLang('en');
+    if (this._desk.uiLang && this._menu.setLang) {
+        this._menu.setLang(this._desk.uiLang());
     }
     if (this._desk.uiRender && this._desk.uiRender() === 'software') {
         this._paintRender();

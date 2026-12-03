@@ -50,6 +50,7 @@ var ACCENT_DIM = 0x7A4A22FF;
 var ACCENT_GLOW = 0x3A2414FF;
 var LINE = 0x3A3026FF;
 var uiLang = 'pl';
+var ZH_CN = require('./ui_zh_cn.js');
 var EN = {
     'lustro iPhone': 'iPhone mirror',
     'Napis': 'Caption',
@@ -194,6 +195,9 @@ var EN = {
 
 function tr(text) {
     var s = text == null ? '' : String(text);
+    if (uiLang === 'zh-CN') {
+        return ZH_CN[s] || ZH_CN[EN[s]] || s;
+    }
     if (uiLang !== 'en' || !s) {
         return s;
     }
@@ -2289,8 +2293,8 @@ function buildFrame(items, selected, width, height, detail, heading, version, st
         title = String(item.title || '');
         hint = item.hint ? String(item.hint) : '';
         if (item.name === 'lang-toggle') {
-            title = uiLang === 'en' ? 'Language' : 'Język';
-            hint = uiLang === 'en' ? 'English' : 'polski';
+            title = uiLang === 'zh-CN' ? '语言' : uiLang === 'en' ? 'Language' : 'Język';
+            hint = uiLang === 'zh-CN' ? '简体中文' : uiLang === 'en' ? 'English' : 'polski';
         } else {
             title = tr(title);
             hint = tr(hint);
@@ -3202,7 +3206,7 @@ function createMenuSurface(opts) {
             return;
         }
         if (item && item.name === 'lang-toggle') {
-            uiLang = uiLang === 'en' ? 'pl' : 'en';
+            uiLang = uiLang === 'pl' ? 'en' : uiLang === 'en' ? 'zh-CN' : 'pl';
             paint();
             choose('lang-toggle');
             return;
@@ -3968,7 +3972,7 @@ function createMenuSurface(opts) {
         press: press,
         lang: function () { return uiLang; },
         setLang: function (next) {
-            uiLang = next === 'en' ? 'en' : 'pl';
+            uiLang = next === 'zh-CN' || next === 'en' ? next : 'pl';
             paint();
             return uiLang;
         },
